@@ -317,6 +317,12 @@ function startGame() {
   frameW = doomasGetFrameW();
   frameH = doomasGetFrameH();
   
+  // Expose palette for face rendering
+  window.doomasPalette = [];
+  for (let i = 0; i < 256; i++) {
+    window.doomasPalette.push(doomasGetPaletteEntry(i));
+  }
+  
   // Render the Grinch face on the HUD
   renderFace();
   
@@ -351,17 +357,42 @@ function startGame() {
 
 function renderFace() {
   // Draw the Grinch face from PLAYA1 sprite
-  // For now, draw a simple green face
-  faceCtx.fillStyle = '#2a5a2a';
-  faceCtx.fillRect(0, 0, 24, 29);
-  faceCtx.fillStyle = '#40ff40';
-  // Eyes
-  faceCtx.fillRect(6, 10, 4, 3);
-  faceCtx.fillRect(14, 10, 4, 3);
-  // Mouth (grin)
-  faceCtx.fillRect(7, 18, 10, 2);
-  faceCtx.fillRect(6, 17, 1, 3);
-  faceCtx.fillRect(17, 17, 1, 3);
+  const faceData = doomasGetFacePixels();
+  if (!faceData) {
+    // Fallback: flat green face
+    faceCtx.fillStyle = '#2a5a2a';
+    faceCtx.fillRect(0, 0, 24, 29);
+    faceCtx.fillStyle = '#40ff40';
+    faceCtx.fillRect(6, 10, 4, 3);
+    faceCtx.fillRect(14, 10, 4, 3);
+    faceCtx.fillRect(7, 18, 10, 2);
+    faceCtx.fillRect(6, 17, 1, 3);
+    faceCtx.fillRect(17, 17, 1, 3);
+    return;
+  }
+  
+  const fw = 24, fh = 29;
+  const imgData = faceCtx.createImageData(fw, fh);
+  const pal = window.doomasPalette || [[0,0,0],[80,60,40]]; // fallback palette
+  
+  for (let y = 0; y < fh; y++) {
+    for (let x = 0; x < fw; x++) {
+      const col = Math.floor(x + (faceData.w - fw) / 2);
+      const row = Math.floor(y * faceData.h / fh);
+      const idx = (y * fw + x) * 4;
+      if (col >= 0 && col < faceData.w && faceData.cols[col] && row < faceData.cols[col].length) {
+        const pix = faceData.cols[col][row];
+        if (pix > 0 && pix < pal.length) {
+          const c = pal[pix];
+          imgData.data[idx] = c[0];
+          imgData.data[idx + 1] = c[1];
+          imgData.data[idx + 2] = c[2];
+          imgData.data[idx + 3] = 255;
+        }
+      }
+    }
+  }
+  faceCtx.putImageData(imgData, 0, 0);
 }
 
 function showMsg(text, dur) {
