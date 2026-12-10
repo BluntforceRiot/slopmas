@@ -357,6 +357,13 @@ function startGame() {
 
 function renderFace() {
   // Draw the Grinch face from PLAYA1 sprite
+  if (!window.doomasPalette) {
+    window.doomasPalette = [];
+    for (let i = 0; i < 256; i++) {
+      window.doomasPalette.push(doomasGetPaletteEntry(i));
+    }
+  }
+  
   const faceData = doomasGetFacePixels();
   if (!faceData) {
     // Fallback: flat green face
