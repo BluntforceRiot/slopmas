@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Starfield Warp — visual piece</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#02030a;font-family:system-ui,-apple-system,sans-serif;touch-action:none;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#hint{position:fixed;top:10px;left:0;right:0;text-align:center;color:rgba(255,255,255,.38);font-size:12px;z-index:5;pointer-events:none;padding:0 12px}
+#panel{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;background:rgba(8,11,26,.85);border:1px solid rgba(255,255,255,.14);border-radius:16px;padding:10px 14px;max-width:min(96vw,760px);z-index:5;backdrop-filter:blur(8px)}
+#panel button{background:#1e3a8a;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer;touch-action:manipulation}
+#panel button:active{transform:scale(.97)}
+#panel label{display:flex;align-items:center;gap:6px;color:#c7d2fe;font-size:13px;white-space:nowrap}
+#more{display:contents}
+#morebtn{display:none}
+@media (max-width:640px){
+  #panel{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));transform:none;max-width:none;padding:12px;gap:10px}
+  #panel button{flex:1 1 45%;min-height:48px;font-size:15px;border-radius:10px}
+  #morebtn{display:block;flex:1 1 100%;min-height:44px;background:#1f2937;font-size:14px}
+  #more{display:none;flex-basis:100%;flex-wrap:wrap;gap:10px;justify-content:space-between}
+  #more.open{display:flex}
+  #more label{flex-basis:100%;justify-content:space-between;font-size:14px;white-space:normal}
+  #more input[type=range]{flex:1;width:auto;height:34px}
+}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div id="hint">drag to steer · pinch or WARP button to jump — stars streak into lines</div>
+<div id="panel">
+  <button id="warp">⚡ WARP</button>
+  <button id="morebtn" aria-expanded="false">Controls ▾</button>
+  <div id="more">
+  <label>Speed <input id="speed" type="range" min="0" max="100" value="45"></label>
+  <label>Stars <input id="stars" type="range" min="50" max="900" value="380"></label>
+  <label>Warp length <input id="warpLen" type="range" min="0" max="100" value="55"></label>
+  </div>
+</div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const cv=$("sky"),ctx=cv.getContext("2d");
+let W=0,H=0,DPR=1;
+function resize(){
+  DPR=Math.min(2,devicePixelRatio||1);
+  W=innerWidth;H=innerHeight;
+  cv.width=W*DPR;cv.height=H*DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+addEventListener("resize",resize);resize();
+
+// --- Starfield state ---
+let stars=[];
+let speed=0.45;          // 0..1 base speed
+let warpBoost=0;         // temporary boost on top of speed
+let starCount=380;
+let warpLen=55;          // streak length scale
+let camX=0,camY=0;       // steering offsets
+let t=0;
+
+const PALETTES=[
+  {name:"deep",   hue:225, sat:80},
+  {name:"aurora", hue:160, sat:75},
+  {name:"ember",  hue:18,  sat:85},
+];
+let palIdx=0;
+function palette(){return PALETTES[palIdx];}
+
+function makeStar(far){
+  const a=Math.random()*Math.PI*2;
+  const r=far?(0.6+Math.random()*1.6):(0.15+Math.random()*1.2);
+  return{
+    a, r,                       // polar position
+    z: far?(0.7+Math.random()*0.9):(0.1+Math.random()*0.6), // depth layer
+    tw: Math.random()*Math.PI*2, // twinkle phase
+    c: Math.random()<0.08       // a few colored stars
+  };
+}
+function buildStars(){
+  stars=[];
+  for(let i=0;i<starCount;i++)stars.push(makeStar(false));
+}
+buildStars();
+
+// --- Warp streak ---
+function warpStreak(){
+  const s=1+warpLen/25;
+  return s;
+}
+
+// --- Pointer steering ---
+let pointer=null;
+function setPointer(x,y){pointer={x,y};}
+cv.addEventListener("pointerdown",e=>{
+  cv.setPointerCapture(e.pointerId);
+  setPointer(e.clientX,e.clientY);
+});
+cv.addEventListener("pointermove",e=>{
+  if(pointer&&e.buttons)setPointer(e.clientX,e.clientY);
+});
+cv.addEventListener("pointerup",()=>{pointer=null;});
+
+// Pinch-to-warp (two-finger) — mobile
+let pinchDist0=null;
+cv.addEventListener("touchstart",e=>{
+  if(e.touches.length===2){
+    pinchDist0=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,
+                          e.touches[0].clientY-e.touches[1].clientY);
+  }
+},{passive:true});
+cv.addEventListener("touchmove",e=>{
+  if(e.touches.length===2&&pinchDist0){
+    const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,
+                       e.touches[0].clientY-e.touches[1].clientY);
+    if(d>pinchDist0*1.25){warp(0.9);pinchDist0=null;}
+  }
+},{passive:true});
+
+// Keyboard steering (desktop)
+const keys={};
+addEventListener("keydown",e=>{keys[e.code]=true;if(e.code==="Space"){warp(0.8);e.preventDefault();}});
+addEventListener("keyup",e=>{keys[e.code]=false;});
+
+function warp(power){
+  warpBoost=Math.min(2.4,warpBoost+power);
+  if(navigator.vibrate)navigator.vibrate(18);
+}
+
+// --- Panel ---
+$("warp").addEventListener("click",()=>warp(1.1));
+$("morebtn").addEventListener("click",e=>{
+  const m=$("more");m.classList.toggle("open");
+  e.currentTarget.setAttribute("aria-expanded",m.classList.contains("open"));
+});
+$("speed").addEventListener("input",e=>{speed=e.target.value/100;});
+$("stars").addEventListener("input",e=>{
+  const n=+e.target.value;
+  if(n>stars.length){for(let i=stars.length;i<n;i++)stars.push(makeStar(false));}
+  else stars.length=n;
+  starCount=n;
+});
+$("warpLen").addEventListener("input",e=>{warpLen=+e.target.value;});
+// Tap panel palette toggle via long-press on WARP
+let lpT=null;
+$("warp").addEventListener("pointerdown",()=>{lpT=setTimeout(()=>{palIdx=(palIdx+1)%PALETTES.length;},650);});
+$("warp").addEventListener("pointerup",()=>clearTimeout(lpT));
+$("warp").addEventListener("pointerleave",()=>clearTimeout(lpT));
+
+// --- Render loop ---
+function frame(now){
+  t=now/1000;
+  warpBoost*=0.94; // decay boost
+  const sp=speed+warpBoost;
+
+  // Steering
+  let tx=0,ty=0;
+  if(pointer){
+    tx=(pointer.x/W-0.5)*2;
+    ty=(pointer.y/H-0.5)*2;
+  }
+  if(keys.ArrowLeft||keys.KeyA)tx-=0.8;
+  if(keys.ArrowRight||keys.KeyD)tx+=0.8;
+  if(keys.ArrowUp||keys.KeyW)ty-=0.8;
+  if(keys.ArrowDown||keys.KeyS)ty+=0.8;
+  camX+=(tx-camX)*0.08;
+  camY+=(ty-camY)*0.08;
+
+  // Background: fade trail
+  const pal=palette();
+  ctx.fillStyle=`rgba(2,3,10,${0.28+0.3*(1-sp)})`;
+  ctx.fillRect(0,0,W,H);
+
+  const cx=W/2+camX*W*0.14;
+  const cy=H/2+camY*H*0.14;
+  const streak=warpStreak()*(0.4+sp*1.6);
+
+  for(const s of stars){
+    s.tw+=0.02+sp*0.03;
+    // Star position in screen space, driven by polar coords + steering
+    const wob=Math.sin(t*0.3+s.tw)*0.02;
+    const ang=s.a+wob;
+    const rad=s.r*(0.55+0.45*Math.sin(t*0.2+s.z*3));
+    const px=cx+Math.cos(ang)*rad*W*0.5;
+    const py=cy+Math.sin(ang)*rad*H*0.5;
+
+    // Streak length scales with speed + warp
+    const len=streak*(0.3+s.z)* (1+sp*3);
+    if(len>1.5){
+      // Draw as a line (streak)
+      const dx=Math.cos(ang)*len*0.6;
+      const dy=Math.sin(ang)*len*0.6;
+      ctx.strokeStyle=s.c
+        ?`hsla(${(pal.hue+40)%360},90%,72%,${0.5+sp*0.4})`
+        :`hsla(${pal.hue},${pal.sat}%,${78+s.z*12}%,${0.5+sp*0.4})`;
+      ctx.lineWidth=0.8+s.z*1.1;
+      ctx.beginPath();
+      ctx.moveTo(px,py);
+      ctx.lineTo(px-dx,py-dy);
+      ctx.stroke();
+    }else{
+      // Dot
+      const tw=0.6+0.4*Math.sin(s.tw*3);
+      ctx.fillStyle=s.c
+        ?`hsla(${(pal.hue+50)%360},95%,75%,${0.7*tw})`
+        :`hsla(${pal.hue},${pal.sat*0.4}%,${88}%,${0.75*tw})`;
+      ctx.beginPath();
+      ctx.arc(px,py,(0.6+s.z*1.2)*(0.8+sp),0,Math.PI*2);
+      ctx.fill();
+    }
+  }
+
+  // Center glow when warping
+  if(warpBoost>0.15){
+    const g=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.min(W,H)*0.4);
+    g.addColorStop(0,`hsla(${pal.hue},90%,70%,${warpBoost*0.22})`);
+    g.addColorStop(1,"transparent");
+    ctx.fillStyle=g;
+    ctx.fillRect(0,0,W,H);
+  }
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

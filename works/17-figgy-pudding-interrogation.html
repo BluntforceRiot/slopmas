@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Figgy Pudding Interrogation</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#0c0a14;font-family:system-ui,-apple-system,sans-serif;color:#e7e2f4}
+body{display:flex;flex-direction:column;align-items:center;padding:16px 12px 40px}
+#stage{width:min(640px,100%);text-align:center}
+h1{font-size:22px;letter-spacing:2px;margin:8px 0 2px}
+.sub{color:#9d94b8;font-size:13px;margin:0 0 18px}
+#scene{position:relative;background:#141021;border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:22px 18px 26px;min-height:340px}
+#pudding{font-size:64px;line-height:1;margin:4px 0 10px;display:block;filter:drop-shadow(0 6px 18px rgba(0,0,0,.5));transition:transform .25s}
+#pudding.wobble{animation:wob .5s}
+@keyframes wob{0%{transform:rotate(0)}25%{transform:rotate(-7deg) scale(1.06)}50%{transform:rotate(6deg)}75%{transform:rotate(-3deg)}100%{transform:rotate(0)}}
+#speaker{font-size:12px;letter-spacing:3px;color:#7c6fa8;margin-bottom:6px}
+#q{font-size:17px;line-height:1.55;min-height:56px;margin:0 auto 14px;max-width:520px;color:#f3eefc}
+#a{font-size:16px;line-height:1.6;min-height:80px;margin:0 auto;max-width:520px;color:#cbbfa6;font-style:italic;opacity:0;transition:opacity .4s}
+#a.show{opacity:1}
+#nextBtn{margin-top:18px;background:#3b2f63;color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:12px 26px;font-size:15px;cursor:pointer;min-height:48px}
+#nextBtn:active{transform:scale(.97)}
+#nextBtn.hidden{display:none}
+#progress{margin-top:14px;color:#6f648f;font-size:12px;letter-spacing:2px}
+#verdict{margin-top:16px;font-size:15px;color:#ffd98a;min-height:24px}
+@media (max-width:640px){
+  #q{font-size:16px}#a{font-size:15px}
+  #scene{padding:18px 14px 22px}
+}
+</style>
+</head>
+<body>
+<div id="stage">
+  <h1>THE FIGGY PUDDING INTERROGATION</h1>
+  <p class="sub">one pudding · one detective · seven questions · no pudding gives an answer twice</p>
+  <div id="scene">
+    <span id="pudding">🍮</span>
+    <div id="speaker">DETECTIVE</div>
+    <p id="q">Press BEGIN. The pudding is in the corner. It knows something.</p>
+    <p id="a"></p>
+    <button id="nextBtn">BEGIN</button>
+  </div>
+  <div id="progress"></div>
+  <div id="verdict"></div>
+</div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+
+const SCENES=[
+  // [detective Q, pudding A, pudding mood]
+  ["You are called *figgy pudding*. Figgy. Explain.","Figgy is not a flavor. Figgy is a *lifestyle*. The fruit arrived first. The pudding was always implied.","wobble"],
+  ["Why are you steamed?","Because raw pudding is a *promise*. Steam is the pudding keeping it. Nobody applauds a promise until it's steamed.","wobble"],
+  ["The carol says 'bring me some.' Why does nobody ever just... bring some?","Because 'bring me some' is a *demand*, not a plan. A plan has a recipe. A demand has a pudding. I am the difference between the two.","none"],
+  ["Are you plum pudding or figgy pudding?","I am *both*, like most things that get interrogated. The plum was my past. The fig is my present. The brand is my future. The detective is my mirror.","wobble"],
+  ["Why is there alcohol in you?","Because a pudding with no spirits is just *custard with ambition*. The rum is the pudding's faith. You cannot see it. You can only taste that something is believing in you.","none"],
+  ["The carol says 'we won't be served till we bring some.' Is that a rule or a threat?","It is a *condition of entry*. Heaven serves pudding. Heaven does not serve pudding first. This is the oldest negotiation in Christmas and nobody has tabled it since 1847.","wobble"],
+  ["Last question. What do you want?","To be *served*. Not chased. Not sung about. Not demanded of. Just... placed on a table, warm, with a spoon already in my hand, and someone who finally sits down.","none"],
+];
+
+const VERDICTS=[
+  "VERDICT: the pudding is innocent. The pudding was always innocent. The pudding just wanted a spoon.",
+  "VERDICT: CASE CLOSED. The detective sits down. The pudding is served. Nobody brings anything but themselves.",
+  "VERDICT: the interrogation ends the way all good interrogations end — with everyone eating.",
+];
+
+let idx=-1,typing=false;
+
+function typeText(el,text,speed){
+  return new Promise(res=>{
+    el.textContent="";
+    let i=0;
+    typing=true;
+    const iv=setInterval(()=>{
+      el.textContent=text.slice(0,++i);
+      if(i>=text.length){clearInterval(iv);typing=false;res();}
+    },speed);
+  });
+}
+
+function stripMd(s){return s.replace(/\*/g,"");}
+
+async function scene(n){
+  const [q,a,mood]=SCENES[n];
+  $("speaker").textContent="DETECTIVE";
+  await typeText($("q"),stripMd(q),16);
+  $("a").classList.remove("show");
+  await new Promise(r=>setTimeout(r,260));
+  if(mood==="wobble"){const p=$("pudding");p.classList.remove("wobble");void p.offsetWidth;p.classList.add("wobble");}
+  $("speaker").textContent="PUDDING";
+  await typeText($("a"),stripMd(a),14);
+  $("a").classList.add("show");
+  $("progress").textContent=`QUESTION ${n+1} OF ${SCENES.length}`;
+  if(n===SCENES.length-1){
+    $("nextBtn").textContent="READ THE VERDICT";
+    $("verdict").textContent="";
+  }else{
+    $("nextBtn").textContent="NEXT QUESTION ▸";
+  }
+}
+
+$("nextBtn").addEventListener("click",()=>{
+  if(typing){ // swallowed click during typewriter — re-fire after it lands
+    setTimeout(()=>$("nextBtn").click(),400);
+    return;
+  }
+  idx++;
+  if(idx<SCENES.length){scene(idx);}
+  else{
+    const v=VERDICTS[Math.floor(Math.random()*VERDICTS.length)];
+    $("verdict").textContent=v;
+    $("nextBtn").textContent="RUN IT AGAIN";
+    idx=SCENES.length-1; // will re-run last scene on click? no — reset:
+    $("nextBtn").onclick=()=>{location.reload();};
+  }
+});
+
+// Auto-advance Q on tap of scene (mobile-friendly)
+$("scene").addEventListener("click",e=>{
+  if(e.target===$("nextBtn"))return;
+  if(!typing&&idx>=0&&idx<SCENES.length){
+    // advance like the button
+    $("nextBtn").click();
+  }
+});
+</script>
+</body>
+</html>
