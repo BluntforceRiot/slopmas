@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slopmas Tree — a generative Christmas tree</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#060913;font-family:system-ui,-apple-system,sans-serif}
+canvas{position:fixed;inset:0;display:block}
+#hint{position:fixed;top:10px;left:0;right:0;text-align:center;color:rgba(255,255,255,.4);font-size:12px;z-index:5;pointer-events:none}
+#panel{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;background:rgba(9,14,30,.85);border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:10px 14px;max-width:min(96vw,780px);z-index:5;backdrop-filter:blur(8px)}
+#panel label{display:flex;align-items:center;gap:6px;color:#cdd6f4;font-size:13px;white-space:nowrap}
+#seed{background:#111827;color:#e5e7eb;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:7px 10px;font-size:13px;width:130px}
+#panel button{background:#166534;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer}
+#panel button:active{transform:scale(.97)}
+#panel select{background:#111827;color:#e5e7eb;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:7px}
+#panel input[type=range]{width:90px;accent-color:#22c55e}
+@media (max-width:600px){#panel{gap:8px;padding:8px}#seed{width:96px}#panel input[type=range]{width:64px}}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div id="hint">type a seed and press Grow — every seed grows a different tree</div>
+<div id="panel">
+  <input id="seed" value="slopmas" maxlength="24" aria-label="seed">
+  <button id="grow">Grow tree</button>
+  <label>Ornaments <input id="density" type="range" min="0" max="120" value="48"></label>
+  <label>Palette <select id="palette">
+    <option value="classic">Classic</option><option value="ice">Ice</option>
+    <option value="gold">Gold</option><option value="neon">Neon</option>
+  </select></label>
+  <label>Twinkle <input id="twinkle" type="range" min="0" max="100" value="55"></label>
+  <label><input id="snow" type="checkbox" checked> Snow</label>
+  <button id="save">Save PNG</button>
+</div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const cv=$("sky"),ctx=cv.getContext("2d");
+let W=0,H=0;
+function resize(){const d=Math.min(2,devicePixelRatio||1);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;ctx.setTransform(d,0,0,d,0,0);}
+addEventListener("resize",()=>{resize();plant();});
+
+function hashStr(s){let h=2166136261>>>0;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+const lerp=(a,b,f)=>a+(b-a)*f;
+
+const PALETTES={
+classic:{sky:["#05070f","#101a3a"],tiers:["#0e3d23","#155331","#1d6b3f","#27854e"],orn:["#ef4444","#f59e0b","#3b82f6","#d946ef","#f97316"],light:"#fde68a",star:"#fde047",trunk:"#4a3222",snow:"#dfe9ff"},
+ice:{sky:["#04070e","#0c2242"],tiers:["#123f52","#1a5a70","#24788f","#339ab3"],orn:["#7dd3fc","#a5f3fc","#e0f2fe","#93c5fd","#67e8f9"],light:"#bae6fd",star:"#e0f2fe",trunk:"#2f4356",snow:"#eaf4ff"},
+gold:{sky:["#0a0704","#2a1c08"],tiers:["#3f3010","#5c4718","#7a5f20","#997729"],orn:["#fbbf24","#f59e0b","#fde68a","#d97706","#fcd34d"],light:"#fef3c7",star:"#fde68a",trunk:"#54401f",snow:"#f5ead0"},
+neon:{sky:["#07030f","#1b0a33"],tiers:["#12305e","#1b4a86","#2668b0","#3a8ad4"],orn:["#f0abfc","#22d3ee","#a3e635","#fb7185","#facc15"],light:"#67e8f9",star:"#f0abfc",trunk:"#2a1b4a",snow:"#f0e7ff"}
+};
+
+let tree=null,snow=[],bgStars=[];
+
+function plant(){
+  const seed=($("seed").value||"slopmas").trim()||"slopmas";
+  const rnd=mulberry32(hashStr(seed));
+  const pal=PALETTES[$("palette").value]||PALETTES.classic;
+  const tiers=5+Math.floor(rnd()*4);
+  const treeH=H*0.58+rnd()*H*0.08;
+  const maxW=Math.min(W*0.40,treeH*0.72)*(0.85+rnd()*0.3);
+  const baseY=H*0.90;
+  const cx=W/2+(rnd()-0.5)*W*0.05;
+  const widthAt=f=>maxW*Math.pow(Math.max(0,1-f),1.12)+maxW*0.05;
+  const polys=[];
+  for(let i=0;i<tiers;i++){
+    const f0=i/tiers,f1=(i+1)/tiers;
+    const yB=baseY-treeH*f0,yA=baseY-treeH*(i===tiers-1?1:f1*0.94);
+    const steps=6,pts=[];
+    for(let s=0;s<=steps;s++){const f=s/steps;pts.push([cx-widthAt(lerp(f0,f1,f))*(0.86+rnd()*0.28),lerp(yB,yA,f)+(rnd()-0.5)*5]);}
+    for(let s=steps;s>=0;s--){const f=s/steps;pts.push([cx+widthAt(lerp(f0,f1,f))*(0.86+rnd()*0.28),lerp(yB,yA,f)+(rnd()-0.5)*5]);}
+    polys.push({pts,color:pal.tiers[i%pal.tiers.length]});
+  }
+  const spot=()=>{const f=Math.pow(rnd(),1.25)*0.92;const hw=widthAt(f)*0.82;return[cx+(rnd()*2-1)*hw,baseY-treeH*f];};
+  const ornaments=[];
+  for(let i=0;i<(+$("density").value);i++){const[x,y]=spot();ornaments.push({x,y,r:5+rnd()*5,c:pal.orn[Math.floor(rnd()*pal.orn.length)]});}
+  const lights=[];
+  for(let i=0;i<46;i++){const[x,y]=spot();lights.push({x,y,ph:rnd()*Math.PI*2});}
+  bgStars=[];
+  for(let i=0;i<90;i++)bgStars.push({x:rnd()*W,y:rnd()*H*0.9,r:rnd()<0.85?1:2,a:0.2+rnd()*0.6});
+  tree={polys,ornaments,lights,pal,baseY,cx,treeH,apex:[cx,baseY-treeH],trunkW:Math.max(8,maxW*0.14)};
+  snow=[];
+  const n=W<600?70:140;
+  for(let i=0;i<n;i++)snow.push({x:Math.random()*W,y:Math.random()*H,r:1+Math.random()*2.4,v:0.4+Math.random()*1.1,d:Math.random()*Math.PI*2});
+}
+function star5(x,y,R,r,rot){
+  ctx.beginPath();
+  for(let i=0;i<10;i++){const a=rot+i*Math.PI/5-Math.PI/2,rad=i%2?r:R;
+    if(i)ctx.lineTo(x+Math.cos(a)*rad,y+Math.sin(a)*rad);else ctx.moveTo(x+Math.cos(a)*rad,y+Math.sin(a)*rad);}
+  ctx.closePath();
+}
+
+const t0=performance.now();
+function draw(now){
+  const t=(now-t0)/1000,pal=tree.pal;
+  const g=ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,pal.sky[0]);g.addColorStop(1,pal.sky[1]);
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  for(const s of bgStars){ctx.fillStyle="rgba(255,255,255,"+s.a+")";ctx.fillRect(s.x,s.y,s.r,s.r);}
+  ctx.fillStyle=pal.snow;ctx.globalAlpha=0.14;
+  ctx.beginPath();ctx.ellipse(tree.cx,H*1.02,W*0.7,H*0.12,0,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+  ctx.fillStyle=pal.trunk;
+  ctx.fillRect(tree.cx-tree.trunkW/2,tree.baseY-4,tree.trunkW,H*0.06);
+  for(const p of tree.polys){
+    ctx.beginPath();ctx.moveTo(p.pts[0][0],p.pts[0][1]);
+    for(const pt of p.pts)ctx.lineTo(pt[0],pt[1]);
+    ctx.closePath();ctx.fillStyle=p.color;ctx.fill();
+    ctx.strokeStyle="rgba(0,0,0,.25)";ctx.lineWidth=1;ctx.stroke();
+  }
+  for(const o of tree.ornaments){
+    ctx.save();ctx.shadowColor=o.c;ctx.shadowBlur=10;
+    const rg=ctx.createRadialGradient(o.x-o.r*0.35,o.y-o.r*0.35,o.r*0.2,o.x,o.y,o.r);
+    rg.addColorStop(0,"#ffffff");rg.addColorStop(0.25,o.c);rg.addColorStop(1,o.c);
+    ctx.fillStyle=rg;ctx.beginPath();ctx.arc(o.x,o.y,o.r,0,Math.PI*2);ctx.fill();ctx.restore();
+  }
+  const speed=0.5+(+$("twinkle").value)/100*4;
+  for(const l of tree.lights){
+    const a=0.3+0.7*(0.5+0.5*Math.sin(t*speed*2+l.ph));
+    ctx.globalAlpha=a;ctx.fillStyle=pal.light;
+    ctx.save();ctx.shadowColor=pal.light;ctx.shadowBlur=8;
+    ctx.beginPath();ctx.arc(l.x,l.y,2.4,0,Math.PI*2);ctx.fill();ctx.restore();
+  }
+  ctx.globalAlpha=1;
+  const ax=tree.apex[0],ay=tree.apex[1];
+  const pulse=0.85+0.15*Math.sin(t*2);
+  ctx.save();ctx.shadowColor=pal.star;ctx.shadowBlur=24*pulse;
+  ctx.fillStyle=pal.star;star5(ax,ay-6,13*pulse,5.5*pulse,t*0.3);ctx.fill();ctx.restore();
+  if($("snow").checked){
+    ctx.fillStyle="rgba(255,255,255,.8)";
+    for(const f of snow){
+      f.y+=f.v;f.d+=0.01;f.x+=Math.sin(f.d)*0.4;
+      if(f.y>H+4){f.y=-4;f.x=Math.random()*W;}
+      if(f.x>W+4)f.x=-4;if(f.x<-4)f.x=W+4;
+      ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,Math.PI*2);ctx.fill();
+    }
+  }
+  requestAnimationFrame(draw);
+}
+
+$("grow").onclick=plant;
+$("seed").addEventListener("keydown",e=>{if(e.key==="Enter")plant();});
+$("density").oninput=plant;
+$("palette").onchange=plant;
+$("save").onclick=()=>{const a=document.createElement("a");a.download="slopmas-tree-"+(($("seed").value||"tree").trim()||"tree")+".png";a.href=cv.toDataURL("image/png");a.click();};
+resize();plant();requestAnimationFrame(draw);
+</script>
+</body>
+</html>

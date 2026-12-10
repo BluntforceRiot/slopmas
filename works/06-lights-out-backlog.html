@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lights-Out: Backlog — the puzzle where the tickets go dark</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:#101418;color:#e5e7eb;font-family:system-ui,-apple-system,sans-serif}
+#wrap{max-width:520px;margin:0 auto;padding:18px 14px 50px;text-align:center}
+h1{font-size:19px;letter-spacing:3px;margin:6px 0 2px}
+#tag{color:#9ca3af;font-size:13px;margin-bottom:14px}
+#hud{display:flex;justify-content:center;gap:22px;margin-bottom:12px;font-size:14px}
+#hud .b{color:#9ca3af}
+#board{display:grid;gap:8px;justify-content:center;margin:0 auto;touch-action:manipulation}
+.cell{width:100%;aspect-ratio:1;border-radius:10px;background:#1b232b;border:1px solid #2a3641;cursor:pointer;transition:background .12s,box-shadow .12s}
+.cell.on{background:#f59e0b;border-color:#fbbf24;box-shadow:0 0 14px rgba(245,158,11,.55)}
+.cell:active{transform:scale(.94)}
+#row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:16px}
+button,select{background:#1f2937;color:#e5e7eb;border:1px solid #374151;border-radius:9px;padding:9px 14px;font-size:14px;cursor:pointer}
+#new{background:#166534;border-color:#166534;font-weight:700}
+#win{margin-top:14px;font-size:16px;color:#fbbf24;min-height:24px}
+#foot{color:#4b5563;font-size:11px;margin-top:16px}
+</style>
+</head>
+<body>
+<div id="wrap">
+<h1>LIGHTS-OUT: BACKLOG</h1>
+<div id="tag">every lit cell is an open ticket · tapping one flips it and its neighbors · make the backlog dark</div>
+<div id="hud"><span id="moves">0 moves</span><span class="b">best <span id="best">–</span></span></div>
+<div id="board"></div>
+<div id="win"></div>
+<div id="row">
+  <select id="size"><option value="3">3×3 (cozy)</option><option value="4" selected>4×4 (standup)</option><option value="5">5×5 (quarter)</option></select>
+  <button id="new">New scramble</button>
+</div>
+<div id="foot">the lights go out · the backlog does not · but tonight, it does</div>
+</div>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+let N=4,grid=[],moves=0,won=false;
+function idx(r,c){return r*N+c;}
+function flip(i){
+  const r=Math.floor(i/N),c=i%N;
+  [[0,0],[1,0],[-1,0],[0,1],[0,-1]].forEach(([dr,dc])=>{
+    const rr=r+dr,cc=c+dc;
+    if(rr>=0&&rr<N&&cc>=0&&cc<N)grid[idx(rr,cc)]=!grid[idx(rr,cc)];
+  });
+}
+function scramble(){
+  N=+$("size").value;moves=0;won=false;
+  grid=Array(N*N).fill(false);
+  const n=N*N*2;
+  for(let i=0;i<n;i++)flip(Math.floor(Math.random()*N*N));
+  if(grid.every(v=>!v))flip(Math.floor(Math.random()*N*N));
+  $("win").textContent="";
+  build();paint();
+}
+function build(){
+  const b=$("board");b.innerHTML="";
+  b.style.gridTemplateColumns="repeat("+N+",minmax(0,"+(N===3?"110px":N===4?"92px":"74px")+"))";
+  for(let i=0;i<N*N;i++){
+    const c=document.createElement("div");c.className="cell";c.dataset.i=i;
+    c.addEventListener("pointerdown",e=>{e.preventDefault();tap(i);});
+    b.appendChild(c);
+  }
+}
+function tap(i){
+  if(won)return;
+  flip(i);moves++;
+  $("moves").textContent=moves+(moves===1?" move":" moves");
+  paint();check();
+}
+function paint(){
+  document.querySelectorAll(".cell").forEach(c=>c.classList.toggle("on",grid[+c.dataset.i]));
+}
+function check(){
+  if(!grid.every(v=>!v))return;
+  won=true;
+  const key="lightsout-best-"+N,best=+(localStorage.getItem(key)||0);
+  if(!best||moves<best){localStorage.setItem(key,moves);$("best").textContent=moves;}
+  $("win").textContent=moves<=N+1?"The backlog is dark. Beautiful. Suspiciously easy.":
+    "The backlog is dark. Beautiful. "+moves+" moves to get there.";
+  $("best").textContent=localStorage.getItem(key);
+}
+$("new").onclick=scramble;
+$("size").onchange=scramble;
+$("best").textContent=localStorage.getItem("lightsout-best-"+N)||"–";
+$("moves").textContent="0 moves";
+scramble();
+</script>
+</body>
+</html>

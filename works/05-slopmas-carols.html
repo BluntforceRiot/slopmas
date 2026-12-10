@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Slopmas Carols — the figgy pudding escalation, interactive</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#171321;font-family:Georgia,'Times New Roman',serif}
+#scene{position:fixed;inset:0;width:100%;height:100%}
+#snow{position:fixed;inset:0;pointer-events:none}
+#verses{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:6vh;gap:10px;pointer-events:none;z-index:3}
+.v{color:#fff;font-size:clamp(15px,2.6vw,26px);font-weight:700;text-align:center;text-shadow:0 2px 0 #000,0 0 12px rgba(0,0,0,.8);max-width:92vw;animation:pop .28s ease-out}
+.v.head{font-size:clamp(20px,3.4vw,34px)}
+@keyframes pop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+#tap{position:fixed;bottom:14px;left:0;right:0;text-align:center;color:rgba(255,255,255,.55);font-size:13px;font-family:system-ui,sans-serif;z-index:4;pointer-events:none}
+#again{position:fixed;bottom:40px;left:50%;transform:translateX(-50%);background:#5b21b6;color:#fff;border:0;border-radius:10px;padding:10px 20px;font-size:15px;font-weight:700;cursor:pointer;z-index:5;font-family:system-ui,sans-serif}
+#again.hidden{display:none}
+</style>
+</head>
+<body>
+<svg id="scene" viewBox="0 0 1024 576" preserveAspectRatio="xMidYMax slice">
+<defs>
+ <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#241d33"/><stop offset="1" stop-color="#3a2c3f"/>
+ </linearGradient>
+ <radialGradient id="glow"><stop offset="0" stop-color="rgba(255,233,176,.55)"/><stop offset="1" stop-color="rgba(255,233,176,0)"/></radialGradient>
+</defs>
+<rect width="1024" height="576" fill="url(#sky)"/>
+<g fill="#2b2135">
+ <rect x="0" y="120" width="180" height="456"/><rect x="200" y="60" width="150" height="516"/>
+ <rect x="680" y="90" width="160" height="486"/><rect x="860" y="140" width="164" height="436"/>
+</g>
+<g fill="#e8b45a" opacity=".8">
+ <rect x="30" y="170" width="26" height="34"/><rect x="90" y="170" width="26" height="34"/>
+ <rect x="230" y="120" width="24" height="32"/><rect x="290" y="120" width="24" height="32"/>
+ <rect x="710" y="150" width="26" height="34"/><rect x="770" y="150" width="26" height="34"/>
+ <rect x="890" y="200" width="26" height="34"/><rect x="950" y="200" width="26" height="34"/>
+</g>
+<circle cx="512" cy="60" r="90" fill="url(#glow)"/>
+<rect x="506" y="66" width="9" height="330" fill="#191420"/>
+<path d="M492,66 q20,-26 40,0 z" fill="#191420"/>
+<circle cx="512" cy="58" r="15" fill="#ffe9b0"/>
+<g id="figures"></g>
+</svg>
+<canvas id="snow"></canvas>
+<div id="verses"></div>
+<button id="again" class="hidden">sing it again</button>
+<div id="tap">tap anywhere (or press space) to sing the next verse</div>
+<script>
+"use strict";
+const FIGS=[
+ {x:120,hat:"top",coat:"#5b1a24"},
+ {x:290,hat:"bonnet",coat:"#243b53"},
+ {x:460,hat:"top",coat:"#3f3010"},
+ {x:630,hat:"bonnet",coat:"#4a1d3f"},
+ {x:810,hat:"top",coat:"#1d3a2a"},
+ {x:950,hat:"bonnet",coat:"#33304a"}
+];
+function fig(f){
+ const hat=f.hat==="top"
+  ?'<rect x="-24" y="-252" width="48" height="48" rx="4" fill="#191420"/><rect x="-37" y="-208" width="74" height="9" rx="4" fill="#191420"/>'
+  :'<path d="M-29,-182 a29,29 0 0 1 58,0 l-5,12 h-48 z" fill="#332b3d"/><circle cx="20" cy="-186" r="5" fill="#8a7f96"/>';
+ return '<g transform="translate('+f.x+',560)">'+
+  '<ellipse cx="0" cy="4" rx="54" ry="12" fill="rgba(0,0,0,.35)"/>'+
+  '<path d="M-36,0 q-8,-118 12,-148 q24,-16 48,0 q20,30 12,148 z" fill="'+f.coat+'" stroke="#140b12" stroke-width="2"/>'+
+  '<g transform="rotate(-8)"><rect x="-16" y="-152" width="46" height="34" rx="3" fill="#f3ead8"/>'+
+  '<line x1="-10" y1="-144" x2="24" y2="-144" stroke="#b9ae97" stroke-width="2"/>'+
+  '<line x1="-10" y1="-136" x2="24" y2="-136" stroke="#b9ae97" stroke-width="2"/>'+
+  '<line x1="-10" y1="-128" x2="24" y2="-128" stroke="#b9ae97" stroke-width="2"/></g>'+
+  '<circle cx="0" cy="-178" r="25" fill="#e9c6a0"/>'+
+  '<rect x="-13" y="-183" width="8" height="3" fill="#2a2028"/><rect x="5" y="-183" width="8" height="3" fill="#2a2028"/>'+
+  '<path d="M-6,-167 q6,3 12,0" stroke="#2a2028" stroke-width="2" fill="none"/>'+hat+'</g>';
+}
+document.getElementById("figures").innerHTML=FIGS.map(fig).join("");
+
+const VERSES=[
+ {t:"British Christmas carols:",head:true},
+ {t:"1st verse: we wish you a merry christmas"},
+ {t:"chorus: good will generally to all men"},
+ {t:"2nd verse: we want figgy pudding"},
+ {t:"3rd verse: where is the figgy pudding?"},
+ {t:"4th verse: threat of collective action if figgy pudding isn't served"},
+ {t:"5th verse: pudding served. the pudding is not pleased."}
+];
+let shown=0;
+const box=document.getElementById("verses");
+function render(){
+ box.innerHTML=VERSES.slice(0,shown).map(v=>'<div class="v'+(v.head?" head":"")+'">'+v.t+"</div>").join("");
+ document.getElementById("again").classList.toggle("hidden",shown<VERSES.length);
+ document.getElementById("tap").textContent=shown<VERSES.length?"tap anywhere (or press space) to sing the next verse":"…the pudding has spoken.";
+}
+function advance(){if(shown<VERSES.length){shown++;render();}}
+function again(){shown=0;render();}
+document.getElementById("again").onclick=e=>{e.stopPropagation();again();};
+addEventListener("pointerdown",advance);
+addEventListener("keydown",e=>{if(e.key===" "||e.key==="Enter"){e.preventDefault();advance();}});
+render();
+
+const sc=document.getElementById("snow"),sx=sc.getContext("2d");
+let flakes=[];
+function sresize(){sc.width=innerWidth;sc.height=innerHeight;}
+addEventListener("resize",sresize);sresize();
+for(let i=0;i<110;i++)flakes.push({x:Math.random()*innerWidth,y:Math.random()*innerHeight,r:1+Math.random()*2.2,v:.4+Math.random()*1,d:Math.random()*7});
+(function sloop(){
+ sx.clearRect(0,0,sc.width,sc.height);
+ sx.fillStyle="rgba(255,255,255,.75)";
+ for(const f of flakes){
+  f.y+=f.v;f.d+=.012;f.x+=Math.sin(f.d)*.4;
+  if(f.y>sc.height+4){f.y=-4;f.x=Math.random()*sc.width;}
+  sx.beginPath();sx.arc(f.x,f.y,f.r,0,7);sx.fill();
+ }
+ requestAnimationFrame(sloop);
+})();
+</script>
+</body>
+</html>

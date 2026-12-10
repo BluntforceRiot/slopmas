@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tucker's Noise Chart — fear telemetry for a professional harness</title>
+<style>
+:root{--bg:#12100e;--panel:#1d1916;--ink:#f3ece2;--dim:#a89a86;--amber:#e8a33d;--teal:#5fd4c4;--red:#e0604f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;padding:16px}
+header{text-align:center;margin:8px 0 14px}
+h1{margin:0 0 4px;font-size:clamp(22px,5vw,34px);letter-spacing:.5px}
+.sub{color:var(--dim);font-size:14px}
+#stage{width:100%;max-width:720px;background:var(--panel);border:1px solid #2c2622;border-radius:14px;padding:14px;display:flex;gap:14px;align-items:center}
+#dog{font-size:64px;transition:transform .12s ease;user-select:none;line-height:1}
+#meter{flex:1}
+#bar{height:14px;background:#2a241f;border-radius:8px;overflow:hidden}
+#fill{height:100%;width:8%;background:linear-gradient(90deg,var(--teal),var(--amber),var(--red));border-radius:8px;transition:width .15s}
+#tier{margin-top:8px;color:var(--amber);font-size:14px;min-height:21px}
+#chart{width:100%;max-width:720px;height:170px;background:var(--panel);border:1px solid #2c2622;border-radius:14px;margin:14px 0;display:block}
+#pad{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;max-width:720px;width:100%}
+button{font:600 15px/1 system-ui,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:#2a241f;border:1px solid #3a332c;border-radius:12px;padding:14px 16px;cursor:pointer;flex:1 1 140px;min-height:52px;touch-action:manipulation}
+button:active{transform:translateY(1px);background:#3a332c}
+button.howl{flex-basis:100%;border-color:var(--amber);color:var(--amber)}
+footer{color:var(--dim);font-size:12px;margin:16px 0 6px;text-align:center;max-width:720px}
+</style>
+</head>
+<body>
+<header>
+<h1>📈 Tucker's Noise Chart</h1>
+<div class="sub">Fear telemetry for a professional harness. Live data, deadpan tiers, one dog.</div>
+</header>
+<div id="stage">
+<div id="dog">🐶</div>
+<div id="meter">
+<div id="bar"><div id="fill"></div></div>
+<div id="tier">TIER: UNBOTHERED (baseline, n=0)</div>
+</div>
+</div>
+<canvas id="chart" width="720" height="170"></canvas>
+<div id="pad">
+<button data-n="2" data-s="vac" data-t="A VACUUM RUNS PAST">🧹 Vacuum</button>
+<button data-n="4" data-s="door" data-t="THE DOORBELL">🚪 Doorbell</button>
+<button data-n="6" data-s="sock" data-t="A SOCK ON THE FLOOR">🧦 The Sock</button>
+<button data-n="7" data-s="cat" data-t="THE CAT LOOKS AT HIM">🐱 Cat Eye Contact</button>
+<button data-n="8" data-s="sneeze" data-t="TUCKER SNEEZES">🤧 Sneeze</button>
+<button data-n="9" data-s="leaf" data-t="LEAF BLOWS BY">🍃 Leaf</button>
+<button class="howl" data-n="10" data-s="howl" data-t="THE MAILMAN. THE MAILMAN. THE MAILMAN.">📬 Full Howl</button>
+</div>
+<footer>Tap a button. Watch the chart. Tucker is "fucking idiot"-grade coward but the chart never lies. Sound on for the full telemetry.</footer>
+<script>
+let audio=null;
+function ac(){if(!audio)audio=new (window.AudioContext||window.webkitAudioContext)();if(audio.state==='suspended')audio.resume();return audio}
+function tone(f,t0,dur,type,vol){const a=ac();const o=a.createOscillator(),g=a.createGain();o.type=type||'triangle';o.frequency.setValueAtTime(f,a.currentTime+t0);g.gain.setValueAtTime(0,a.currentTime+t0);g.gain.linearRampToValueAtTime(vol||0.18,a.currentTime+t0+0.01);g.gain.exponentialRampToValueAtTime(0.001,a.currentTime+t0+dur);o.connect(g).connect(a.destination);o.start(a.currentTime+t0);o.stop(a.currentTime+t0+dur+0.05)}
+const SFX={
+ vac(){for(let i=0;i<6;i++)tone(90+Math.random()*30,i*0.12,0.1,'sawtooth',0.12)},
+ door(){tone(880,0,0.15,'square',0.2);tone(880,0.25,0.15,'square',0.2)},
+ sock(){tone(300,0,0.2,'sine',0.2);tone(220,0.2,0.3,'sine',0.18)},
+ cat(){tone(1200,0,0.08,'sine',0.14);tone(1200,0.15,0.08,'sine',0.14);tone(1200,0.3,0.08,'sine',0.14)},
+ sneeze(){tone(500,0,0.06,'triangle',0.2);tone(300,0.08,0.18,'triangle',0.16)},
+ leaf(){tone(400,0,0.25,'sine',0.1);tone(350,0.3,0.25,'sine',0.1)},
+ howl(){const a=ac();const o=a.createOscillator(),g=a.createGain();o.type='sawtooth';o.frequency.setValueAtTime(240,a.currentTime);o.frequency.linearRampToValueAtTime(520,a.currentTime+0.5);o.frequency.linearRampToValueAtTime(180,a.currentTime+1.2);g.gain.setValueAtTime(0.001,a.currentTime);g.gain.linearRampToValueAtTime(0.22,a.currentTime+0.1);g.gain.exponentialRampToValueAtTime(0.001,a.currentTime+1.4);o.connect(g).connect(a.destination);o.start();o.stop(a.currentTime+1.5)}
+};
+const TIERS=[
+ [2,'UNBOTHERED (baseline, n=%d)'],
+ [4,'MILD REGARD'],
+ [6,'ELEVATED SOCK VIGILANCE'],
+ [7,'THE CAT IS UP TO SOMETHING'],
+ [8,'HONORABLE SNEEZE, FULL COMMITS'],
+ [9,'LEAF ESCORTED TO THE DOOR'],
+ [11,'FULL HOWL — CALL YOUR PEOPLE']
+];
+const samples=[];let n=0;
+const fill=document.getElementById('fill'),tier=document.getElementById('tier'),dog=document.getElementById('dog');
+const cv=document.getElementById('chart'),cx=cv.getContext('2d');
+function drawChart(){
+ cx.clearRect(0,0,720,170);
+ cx.strokeStyle='#2c2622';cx.lineWidth=1;
+ for(let i=1;i<4;i++){cx.beginPath();cx.moveTo(0,i*42.5);cx.lineTo(720,i*42.5);cx.stroke()}
+ if(samples.length<2)return;
+ cx.strokeStyle='#e8a33d';cx.lineWidth=2;cx.beginPath();
+ samples.forEach((s,i)=>{
+  const x=20+(700/29)*i;
+  const y=160-(s/10)*150;
+  i?cx.lineTo(x,y):cx.moveTo(x,y);
+ });
+ cx.stroke();
+ cx.fillStyle='#a89a86';cx.font='11px system-ui';
+ cx.fillText('TUCKER (last 30 events)',24,16);
+}
+document.querySelectorAll('#pad button').forEach(b=>{
+ b.addEventListener('click',()=>{
+  const sfx=b.dataset.s,nb=+b.dataset.n;
+  (SFX[sfx]||SFX.door)();
+  n+=nb;samples.push(Math.min(nb,10));if(samples.length>30)samples.shift();
+  fill.style.width=Math.min(8+nb*9,100)+'%';
+  let t=TIERS[0];for(const row of TIERS){if(nb>=row[0])t=row}
+  tier.textContent='TIER: '+t[1].replace('%d',n)+' — "'+b.dataset.t+'" logged at +'+nb+' units of noise.';
+  dog.style.transform='translateY(-'+(nb*3)+'px) rotate('+(nb-2)+'deg)';
+  setTimeout(()=>{dog.style.transform=''},300);
+  drawChart();
+ });
+});
+</script>
+</body>
+</html>
