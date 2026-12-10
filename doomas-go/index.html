@@ -449,36 +449,49 @@ if (isMobile) {
 
 function boot() {
   // Load WASM
-  fetch(wasmUrl + '?v=' + Date.now()).then(r => r.arrayBuffer()).then(buf => {
-    const script = document.createElement('script');
-    script.src = 'wasm_exec.js';
-    script.onload = () => {
-      const go = new Go();
-      
-      // Readiness handshake: Go calls goReady() when it has registered
-      // all JS functions. We await that promise before starting the game.
-      let signalReady;
-      const ready = new Promise(resolve => { signalReady = resolve; });
-      window.goReady = signalReady;
-      
-      WebAssembly.instantiate(buf, go.importObject).then(result => {
-        // Set the WAD b64 as a JS global that Go can read
-        window.wadB64 = wadB64;
+  fetch(wasmUrl + '?v=' + Date.now())
+    .then(r => {
+      if (!r.ok) throw new Error(`WASM fetch: ${r.status} ${r.statusText}`);
+      return r.arrayBuffer();
+    })
+    .then(buf => {
+      console.log(`WASM fetched: ${buf.byteLength} bytes`);
+      const script = document.createElement('script');
+      script.src = 'wasm_exec.js';
+      script.onload = () => {
+        console.log('wasm_exec.js loaded');
+        const go = new Go();
         
-        // Start the Go runtime. main() blocks with select{},
-        // so go.run() never resolves on its own — we don't await it.
-        const done = go.run(result.instance);
-        done.then(() => console.error("Go exited unexpectedly"), console.error);
+        // Readiness handshake: Go calls goReady() when it has registered
+        // all JS functions. We await that promise before starting the game.
+        let signalReady;
+        const ready = new Promise(resolve => { signalReady = resolve; });
+        window.goReady = signalReady;
         
-        // Wait for Go to signal readiness, then start the game.
-        ready.then(() => {
-          resize();
-          startGame();
+        WebAssembly.instantiate(buf, go.importObject).then(result => {
+          console.log('WASM instantiated');
+          // Set the WAD b64 as a JS global that Go can read
+          window.wadB64 = wadB64;
+          
+          // Start the Go runtime. main() blocks with select{},
+          // so go.run() never resolves on its own — we don't await it.
+          const done = go.run(result.instance);
+          done.then(() => console.error("Go exited unexpectedly"), console.error);
+          
+          // Wait for Go to signal readiness, then start the game.
+          ready.then(() => {
+            console.log('Go ready — starting game');
+            resize();
+            startGame();
+          });
+        }).catch(err => {
+          console.error('WASM instantiate failed:', err);
         });
-      });
-    };
-    document.head.appendChild(script);
-  });
+      };
+      script.onerror = () => console.error('wasm_exec.js failed to load');
+      document.head.appendChild(script);
+    })
+    .catch(err => console.error('Boot failed:', err));
 }
 
 window.addEventListener('resize', resize);
