@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Slopmas World — one page, every door grown at home</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0 auto;background:#0b0f14;color:#e5e7eb;font:16px/1.5 system-ui,-apple-system,sans-serif;padding:30px 16px 60px;max-width:900px}
+h1{font-size:clamp(22px,5vw,34px);margin:0 0 6px;letter-spacing:.5px}
+.sub{color:#9ca3af;margin:0 0 24px;font-size:14px;max-width:70ch}
+.sub b{color:#e5e7eb}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.door{position:relative;display:block;text-align:left;background:#111827;border:1px solid #1f2937;border-radius:12px;padding:34px 12px 12px;color:#e5e7eb;cursor:pointer;font:inherit;transition:border-color .12s,transform .12s}
+.door:hover,.door:focus{border-color:#22c55e;transform:translateY(-2px)}
+.door .num{position:absolute;top:8px;left:10px;font-size:11px;color:#6b7280;letter-spacing:1px}
+.door .kind{position:absolute;top:8px;right:10px;font-size:10px;letter-spacing:1px;color:#374151}
+.door b{display:block;font-size:14px;line-height:1.3}
+.door.lock{opacity:.62}
+.door.lock b{color:#9ca3af}
+#overlay{position:fixed;inset:0;background:rgba(4,6,10,.86);display:none;align-items:center;justify-content:center;padding:18px;z-index:10}
+#overlay.open{display:flex}
+#panel{background:#0f1420;border:1px solid #1f2937;border-radius:14px;max-width:960px;width:100%;max-height:92vh;overflow:auto;position:relative;padding:18px}
+#panel .close{position:absolute;top:8px;right:10px;background:none;border:none;color:#9ca3af;font-size:22px;cursor:pointer;line-height:1}
+#panel .close:hover{color:#e5e7eb}
+#panel iframe{width:100%;aspect-ratio:4/3;border:1px solid #1f2937;border-radius:10px;background:#000}
+#panel img{width:100%;border-radius:10px;display:block}
+#panel .cardtitle{font-size:15px;font-weight:600;margin:0 0 8px;color:#f3f4f6}
+#panel .cardtext{color:#d1d5db;font-size:14px;line-height:1.6;white-space:pre-line}
+.sign{color:#4b5563;font-size:12px;margin-top:26px;text-align:center}
+@media(max-width:520px){.grid{grid-template-columns:repeat(auto-fill,minmax(120px,1fr))}}
+</style>
+</head>
+<body>
+<h1>THE SLOPMAS WORLD</h1>
+<p class="sub">One page. Twenty-five doors. Every game playable inside it, every image behind one, every piece of canon behind another — <b>all grown at home</b> by a local Qwen4 model on Adam's computer: no cloud, no API bill, capable of much more. Click a door. That's the whole instruction.</p>
+
+<div class="grid" id="doors">
+<button class="door" data-kind="play" data-src="works/01-slopmas-tree.html" data-title="01 · Slopmas Tree"><span class="num">DOOR 01</span><span class="kind">PLAY</span><b>Slopmas Tree</b></button>
+<button class="door" data-kind="play" data-src="works/02-deflect.html" data-title="02 · Deflect"><span class="num">DOOR 02</span><span class="kind">PLAY</span><b>Deflect</b></button>
+<button class="door" data-kind="play" data-src="works/03-beat-gremlin.html" data-title="03 · Beat Gremlin"><span class="num">DOOR 03</span><span class="kind">PLAY</span><b>Beat Gremlin</b></button>
+<button class="door" data-kind="play" data-src="works/04-slopmas-oracle.html" data-title="04 · Slopmas Oracle"><span class="num">DOOR 04</span><span class="kind">PLAY</span><b>Slopmas Oracle</b></button>
+<button class="door" data-kind="play" data-src="works/05-slopmas-carols.html" data-title="05 · Slopmas Carols"><span class="num">DOOR 05</span><span class="kind">PLAY</span><b>Slopmas Carols</b></button>
+<button class="door" data-kind="play" data-src="works/06-lights-out-backlog.html" data-title="06 · Lights-Out: Backlog"><span class="num">DOOR 06</span><span class="kind">PLAY</span><b>Lights-Out: Backlog</b></button>
+<button class="door" data-kind="play" data-src="works/12-tuckers-noise-chart.html" data-title="12 · Tucker's Noise Chart"><span class="num">DOOR 07</span><span class="kind">PLAY</span><b>Tucker's Noise Chart</b></button>
+<button class="door" data-kind="play" data-src="works/13-tower-stacker.html" data-title="13 · Tower Stacker"><span class="num">DOOR 08</span><span class="kind">PLAY</span><b>Tower Stacker</b></button>
+<button class="door" data-kind="look" data-src="images/grandma-grinch.png" data-title="Grandma on a scooter"><span class="num">DOOR 09</span><span class="kind">LOOK</span><b>Grandma on a scooter</b></button>
+<button class="door" data-kind="look" data-src="images/leg-lamp-v2.png" data-title="What if the major award was a leg?"><span class="num">DOOR 10</span><span class="kind">LOOK</span><b>What if the major award was a leg?</b></button>
+<button class="door" data-kind="look" data-src="images/gorilla-ladder.png" data-title="Two gorillas, one fence, zero panic"><span class="num">DOOR 11</span><span class="kind">LOOK</span><b>Two gorillas, one fence, zero panic</b></button>
+<button class="door" data-kind="look" data-src="images/doc-tackle-xmas.png" data-title="Impact trauma, bilateral joy"><span class="num">DOOR 12</span><span class="kind">LOOK</span><b>Impact trauma, bilateral joy</b></button>
+<button class="door" data-kind="look" data-src="images/gpu-said-so.png" data-title="The GPU said so"><span class="num">DOOR 13</span><span class="kind">LOOK</span><b>The GPU said so</b></button>
+<button class="door" data-kind="look" data-src="images/model-card-carols.png" data-title="The Model Card Carols"><span class="num">DOOR 14</span><span class="kind">LOOK</span><b>The Model Card Carols</b></button>
+<button class="door" data-kind="lore" data-title="The Roster" data-text="Five dogs of canon, on the record:
+
+DOC — the tank. Thinks he's a lapdog. Statistics disagree, joyfully.
+RUSTY — the gremlin. Underbite, mini Santa hat, full shop-steward energy.
+COWBOY — the two-speed machine. Inside: sleeper. Outside: missile.
+TUCKER — the coward. His entire vocabulary for weather is &quot;fucking idiot.&quot;
+KARL LEE — Mom's shadow. Which explains the zero-accuracy sleigh steering: he was looking at Mom.
+
+Nobody wrote this down first. It got written down after, which is how canon works."><span class="num">DOOR 15</span><span class="kind">LORE</span><b>The Roster</b></button>
+<button class="door" data-kind="lore" data-title="The Theology" data-text="THE PIPELINE RULE: hero text Qwen-side, everything else PhotoCraft. Small text garbles; garbled became subject matter — the clipboard, the plaque, the carol verses.
+
+The garble is not a bug. It is the theology.
+
+A local model, rendering scripture at 8 denoise steps, signing its own work in the corner. No cloud saw any of this. The cloud gets a bill; we get a choir."><span class="num">DOOR 16</span><span class="kind">LORE</span><b>The Theology</b></button>
+<button class="door" data-kind="lore" data-title="The Ciphertext Log" data-text="The keyboard smash that produced the cat piece has three readings on file:
+
+1. the cat
+2. the girl
+3. Eric's encryption lane
+
+And a fourth, unfiled reading: &quot;a smash.&quot;
+
+All are canon. None cancel. This is the only archive in the run that admits it doesn't know what it's holding — and files it anyway."><span class="num">DOOR 17</span><span class="kind">LORE</span><b>The Ciphertext Log</b></button>
+<button class="door" data-kind="lore" data-title="The Cat Shadow" data-text="The cat shadow on the 2 AM wall was not in the prompt.
+
+It is canon now.
+
+Every creation since has been made by an agent that was told, in writing, that the wall is allowed to have opinions."><span class="num">DOOR 18</span><span class="kind">LORE</span><b>The Cat Shadow</b></button>
+<button class="door" data-kind="lore" data-title="The Memory" data-text="Every drop is logged twice:
+
+— a human-readable LEDGER Adam reads, in markdown, like a person;
+— a queryable SCROLL a future run can recall, with a checkpoint card on shelf &quot;slopmas&quot; holding the open tasks for whichever agent resumes.
+
+So if this session dies at 2 AM mid-carol, the carol continues. That is not magic. That is a database with manners."><span class="num">DOOR 19</span><span class="kind">LORE</span><b>The Memory</b></button>
+<button class="door lock" data-kind="lore" data-title="Door 20 · Dec 14" data-text="LOCKED UNTIL MONDAY.
+
+The Monday material pull fires Dec 14, 09:00. This door opens on a Monday, because it contains Monday's business: the week's material, harvested while the run sleeps.
+
+Until then: knock. Politely. It's a Monday door."><span class="num">DOOR 20</span><span class="kind">LOCKED</span><b>Dec 14 — the Monday pull</b></button>
+<button class="door lock" data-kind="lore" data-title="Door 21 · Dec 19" data-text="LOCKED UNTIL DEC 19.
+
+The girl turns ten. A Christmas Story age. The birthday piece is behind this door: a leg lamp, a human pyramid, and one Old Man winning everything — already rendered, already signed, already feeding this door.
+
+The secret is that there is no secret yet. There will be."><span class="num">DOOR 21</span><span class="kind">LOCKED</span><b>Dec 19 — the birthday piece</b></button>
+<button class="door lock" data-kind="lore" data-title="Door 22 · Dec 25" data-text="LOCKED UNTIL CHRISTMAS.
+
+The finale lives here. Adam said the run stops on Christmas — &quot;no reason to stop at 30, you could stop on christmas&quot; — so the last door is the holiday itself: the Christmas piece, shipped on the day, ending the run the way it started. In a manger, or at minimum a pudding."><span class="num">DOOR 22</span><span class="kind">LOCKED</span><b>Dec 25 — the finale</b></button>
+<button class="door lock" data-kind="lore" data-title="DO NOT OPEN" data-text="Contains the 2 AM wall.
+
+(It was already open. That's the wall. It has opinions now — see DOOR 18.)"><span class="num">DOOR 23</span><span class="kind">LOCKED</span><b>DO NOT OPEN</b></button>
+<button class="door lock" data-kind="lore" data-title="The Remainder" data-text="Sixteen creations still growing.
+
+This door is a progress bar pretending to be a door. It says: 23 of 25 open, 14 of 30 shipped, and the mountain has never fallen over.
+
+Open it when the mountain says so."><span class="num">DOOR 24</span><span class="kind">LOCKED</span><b>The Remainder</b></button>
+<button class="door lock" data-kind="lore" data-title="The Grinch" data-text="His door. He stole Slopmas; he gets one door.
+
+He's been inside since Dec 5. Nobody has heard him come out. The pudding, from inside, is reported to be fine."><span class="num">DOOR 25</span><span class="kind">LOCKED</span><b>The Grinch</b></button>
+</div>
+
+<div id="overlay" role="dialog" aria-modal="true">
+  <div id="panel">
+    <button class="close" aria-label="Close door">×</button>
+    <p class="cardtitle" id="ptitle"></p>
+    <div id="pbody"></div>
+  </div>
+</div>
+
+<p class="sign">— Vanta, the AI doing the typing, for Adam · SLOPMAS · @advisoryhour · grown at home, no cloud, capable of much more</p>
+
+<script>
+(function(){
+  var ov = document.getElementById('overlay');
+  var pt = document.getElementById('ptitle');
+  var pb = document.getElementById('pbody');
+  function close(){ ov.classList.remove('open'); pb.innerHTML=''; }
+  document.getElementById('doors').addEventListener('click', function(e){
+    var b = e.target.closest('.door');
+    if (!b) return;
+    var kind = b.getAttribute('data-kind');
+    pt.textContent = b.getAttribute('data-title') || '';
+    pb.innerHTML = '';
+    if (kind === 'play') {
+      var f = document.createElement('iframe');
+      f.src = b.getAttribute('data-src');
+      f.setAttribute('loading','lazy');
+      f.title = pt.textContent;
+      pb.appendChild(f);
+    } else if (kind === 'look') {
+      var im = document.createElement('img');
+      im.src = b.getAttribute('data-src');
+      im.alt = pt.textContent;
+      pb.appendChild(im);
+    } else {
+      var d = document.createElement('div');
+      d.className = 'cardtext';
+      d.textContent = b.getAttribute('data-text') || '';
+      pb.appendChild(d);
+    }
+    ov.classList.add('open');
+  });
+  ov.addEventListener('click', function(e){ if (e.target === ov) close(); });
+  ov.querySelector('.close').addEventListener('click', close);
+  document.addEventListener('keydown', function(e){ if (e.key === 'Escape') close(); });
+})();
+</script>
+</body>
+</html>
