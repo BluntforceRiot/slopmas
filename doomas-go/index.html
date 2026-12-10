@@ -311,6 +311,9 @@ function startGame() {
     return;
   }
   
+  // Now that Go has a game, set the viewport to match the canvas
+  resize();
+  
   frameW = goImports.getFrameW();
   frameH = goImports.getFrameH();
   
@@ -504,7 +507,6 @@ function boot() {
           };
           goMemory = result.instance.exports.mem;
           
-          resize();
           startGame();
         }, 500);
       });
