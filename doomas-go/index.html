@@ -303,8 +303,9 @@ function resize() {
 }
 
 function startGame() {
-  // Call init with WAD base64 and map JSON
-  const rc = doomasInit(wadB64, mapJson);
+  // Call init with WAD base64 and map JSON (strip control chars from JSON)
+  const cleanMapJson = mapJson.replace(/[\x00-\x1f]/g, '');
+  const rc = doomasInit(wadB64, cleanMapJson);
   if (rc !== 0) {
     console.error('DOOMAS init failed:', rc);
     return;
