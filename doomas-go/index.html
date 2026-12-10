@@ -305,23 +305,12 @@ function resize() {
 }
 
 function startGame() {
-  // Decode WAD
-  const wadBytes = Uint8Array.from(atob(wadB64), c => c.charCodeAt(0));
+  // Set the WAD base64 string in Go (avoids memory allocation issues)
+  const wadPtr = strToPtr(wadB64);
+  goImports.setWadB64(wadPtr, wadB64.length);
   
-  // Grow WASM memory to fit the WAD data (pages are 64KB)
-  const neededPages = Math.ceil(wadBytes.length / 65536) + 16; // +16 pages for heap
-  if (goMemory.length < neededPages) {
-    goMemory.grow(neededPages - goMemory.length);
-  }
-  
-  // Write WAD data to WASM memory
-  const wadPtr = goMemory.length - wadBytes.length - 65536; // leave room at end
-  // Actually, use a fixed offset after the initial data
-  const writePtr = 1024 * 1024; // 1MB offset — safe for WAD data
-  new Uint8Array(goMemory.buffer, writePtr, wadBytes.length).set(wadBytes);
-  
-  // Call init with the pointer
-  const rc = goImports.init(writePtr, wadBytes.length, 0, 0);
+  // Call init (Go will decode the base64 internally)
+  const rc = goImports.init(0, 0, 0, 0);
   if (rc !== 0) {
     console.error('DOOMAS init failed:', rc);
     return;
@@ -410,18 +399,20 @@ canvas.addEventListener('click', () => {
 });
 
 // String to WASM pointer (write to memory, return pointer)
-let strBuf = new Uint8Array(1024);
+let strBuf = new Uint8Array(4096);
 let strBufPtr = 0;
 
 function strToPtr(s) {
   const bytes = new TextEncoder().encode(s);
-  // Ensure we have memory
-  if (strBufPtr === 0 && goMemory) {
-    // Use a high offset for string buffers
+  if (!goMemory) return 0; // memory not ready
+  if (strBufPtr === 0) {
     strBufPtr = 512 * 1024; // 512KB offset
-    if (goMemory.length * 65536 < strBufPtr + bytes.length) {
-      goMemory.grow(Math.ceil((strBufPtr + bytes.length) / 65536) - goMemory.length + 1);
-    }
+  }
+  // Ensure memory is large enough
+  const needed = strBufPtr + bytes.length;
+  const have = goMemory.buffer.byteLength;
+  if (have < needed) {
+    goMemory.grow(Math.ceil((needed - have) / 65536) + 1);
   }
   if (bytes.length > strBuf.length) {
     strBuf = new Uint8Array(bytes.length * 2);
@@ -500,28 +491,31 @@ function boot() {
       WebAssembly.instantiate(buf, go.importObject).then(result => {
         go.run(result.instance);
         
-        // After Go runtime starts, set up the imports
-        goMemory = result.instance.exports.memory;
-        goImports = {
-          init: result.instance.exports.init,
-          tick: result.instance.exports.tick,
-          render: result.instance.exports.render,
-          getFrameW: result.instance.exports.getFrameW,
-          getFrameH: result.instance.exports.getFrameH,
-          getFrameDataPtr: result.instance.exports.getFrameDataPtr,
-          setViewport: result.instance.exports.setViewport,
-          keyDown: result.instance.exports.keyDown,
-          keyUp: result.instance.exports.keyUp,
-          fire: result.instance.exports.fire,
-          setJoystick: result.instance.exports.setJoystick,
-          clearJoystick: result.instance.exports.clearJoystick,
-          getHealth: result.instance.exports.getHealth,
-          getAmmo: result.instance.exports.getAmmo,
-          getEntityCount: result.instance.exports.getEntityCount,
-        };
-        
-        resize();
-        startGame();
+        // Give the Go runtime a tick to allocate memory
+        setTimeout(() => {
+          goMemory = result.instance.exports.memory;
+          goImports = {
+            init: result.instance.exports.init,
+            setWadB64: result.instance.exports.setWadB64,
+            tick: result.instance.exports.tick,
+            render: result.instance.exports.render,
+            getFrameW: result.instance.exports.getFrameW,
+            getFrameH: result.instance.exports.getFrameH,
+            getFrameDataPtr: result.instance.exports.getFrameDataPtr,
+            setViewport: result.instance.exports.setViewport,
+            keyDown: result.instance.exports.keyDown,
+            keyUp: result.instance.exports.keyUp,
+            fire: result.instance.exports.fire,
+            setJoystick: result.instance.exports.setJoystick,
+            clearJoystick: result.instance.exports.clearJoystick,
+            getHealth: result.instance.exports.getHealth,
+            getAmmo: result.instance.exports.getAmmo,
+            getEntityCount: result.instance.exports.getEntityCount,
+          };
+          
+          resize();
+          startGame();
+        }, 200);
       });
     };
     document.head.appendChild(script);
