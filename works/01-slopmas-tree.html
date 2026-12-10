@@ -2,30 +2,45 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Slopmas Tree — a generative Christmas tree</title>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;background:#060913;font-family:system-ui,-apple-system,sans-serif}
-canvas{position:fixed;inset:0;display:block}
-#hint{position:fixed;top:10px;left:0;right:0;text-align:center;color:rgba(255,255,255,.4);font-size:12px;z-index:5;pointer-events:none}
-#panel{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;background:rgba(9,14,30,.85);border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:10px 14px;max-width:min(96vw,780px);z-index:5;backdrop-filter:blur(8px)}
+html,body{margin:0;height:100%;overflow:hidden;background:#060913;font-family:system-ui,-apple-system,sans-serif;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;display:block;touch-action:manipulation}
+#hint{position:fixed;top:10px;left:0;right:0;text-align:center;color:rgba(255,255,255,.4);font-size:12px;z-index:5;pointer-events:none;padding:0 12px}
+#panel{position:fixed;left:50%;bottom:calc(12px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;background:rgba(9,14,30,.85);border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:10px 14px;max-width:min(96vw,780px);z-index:5;backdrop-filter:blur(8px)}
 #panel label{display:flex;align-items:center;gap:6px;color:#cdd6f4;font-size:13px;white-space:nowrap}
 #seed{background:#111827;color:#e5e7eb;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:7px 10px;font-size:13px;width:130px}
-#panel button{background:#166534;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer}
+#panel button{background:#166534;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:13px;cursor:pointer;touch-action:manipulation}
 #panel button:active{transform:scale(.97)}
 #panel select{background:#111827;color:#e5e7eb;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:7px}
 #panel input[type=range]{width:90px;accent-color:#22c55e}
-@media (max-width:600px){#panel{gap:8px;padding:8px}#seed{width:96px}#panel input[type=range]{width:64px}}
+#more{display:contents}
+#morebtn{display:none}
+@media (max-width:640px){
+  #panel{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));transform:none;max-width:none;padding:12px;gap:10px}
+  #seed{width:100%;flex-basis:100%;font-size:16px;padding:12px;border-radius:10px}
+  #panel button{flex:1 1 45%;min-height:48px;font-size:15px;border-radius:10px}
+  #morebtn{display:block;flex:1 1 100%;min-height:44px;background:#1f2937;font-size:14px}
+  #more{display:none;flex-basis:100%;flex-wrap:wrap;gap:10px;justify-content:space-between}
+  #more.open{display:flex}
+  #more label{flex-basis:100%;justify-content:space-between;font-size:14px;white-space:normal}
+  #more input[type=range]{flex:1;width:auto;height:34px}
+  #more input[type=checkbox]{width:22px;height:22px}
+  #more select{font-size:16px;padding:10px;border-radius:10px}
+}
 </style>
 </head>
 <body>
 <canvas id="sky"></canvas>
-<div id="hint">type a seed and press Grow — every seed grows a different tree</div>
+<div id="hint">type a seed and press Grow — or tap the sky for a surprise tree</div>
 <div id="panel">
-  <input id="seed" value="slopmas" maxlength="24" aria-label="seed">
+  <input id="seed" value="slopmas" maxlength="24" aria-label="seed" enterkeyhint="done">
   <button id="grow">Grow tree</button>
+  <button id="morebtn" aria-expanded="false">Controls ▾</button>
+  <div id="more">
   <label>Ornaments <input id="density" type="range" min="0" max="120" value="48"></label>
   <label>Palette <select id="palette">
     <option value="classic">Classic</option><option value="ice">Ice</option>
@@ -33,6 +48,7 @@ canvas{position:fixed;inset:0;display:block}
   </select></label>
   <label>Twinkle <input id="twinkle" type="range" min="0" max="100" value="55"></label>
   <label><input id="snow" type="checkbox" checked> Snow</label>
+  </div>
   <button id="save">Save PNG</button>
 </div>
 <script>
@@ -141,7 +157,10 @@ function draw(now){
   requestAnimationFrame(draw);
 }
 
-$("grow").onclick=plant;
+const SEEDWORDS=["pudding","figgy","gremlin","slopmas","tucker","doc","rusty","cowboy","karl lee","leg lamp","grinch","mistletoe","backlog","q4","twinkle","carols","gorilla","vampire camel","batman","yule","snow globe","tinsel"];
+$("grow").onclick=()=>{plant();if(navigator.vibrate)navigator.vibrate(10);};
+$("morebtn").onclick=()=>{const open=$("more").classList.toggle("open");$("morebtn").setAttribute("aria-expanded",String(open));$("morebtn").textContent=open?"Controls ▴":"Controls ▾";};
+cv.addEventListener("click",()=>{const w=SEEDWORDS[Math.floor(Math.random()*SEEDWORDS.length)];$("seed").value=w;plant();if(navigator.vibrate)navigator.vibrate(12);});
 $("seed").addEventListener("keydown",e=>{if(e.key==="Enter")plant();});
 $("density").oninput=plant;
 $("palette").onchange=plant;
