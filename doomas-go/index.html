@@ -413,11 +413,14 @@ function strToPtr(s) {
   const have = goMemory.buffer.byteLength;
   if (have < needed) {
     goMemory.grow(Math.ceil((needed - have) / 65536) + 1);
+    // Buffer may have been detached by grow — re-read it
+    // (goMemory.buffer is now the new buffer)
   }
   if (bytes.length > strBuf.length) {
     strBuf = new Uint8Array(bytes.length * 2);
   }
   strBuf.set(bytes);
+  // Write to the CURRENT buffer (after potential grow)
   new Uint8Array(goMemory.buffer, strBufPtr, bytes.length).set(strBuf.subarray(0, bytes.length));
   return strBufPtr;
 }
@@ -489,10 +492,11 @@ function boot() {
     script.onload = () => {
       const go = new Go();
       WebAssembly.instantiate(buf, go.importObject).then(result => {
-        go.run(result.instance);
-        
-        // Give the Go runtime a tick to allocate memory
-        setTimeout(() => {
+        // Start the Go runtime and wait for it to initialize.
+        // In WASM mode, main() returns immediately, so go.run() resolves.
+        go.run(result.instance).then(() => {
+          // Go program has exited main(), but wasmexport functions keep it alive.
+          // Now set up the imports — memory is allocated.
           goMemory = result.instance.exports.mem;
           goImports = {
             init: result.instance.exports.init,
@@ -515,7 +519,7 @@ function boot() {
           
           resize();
           startGame();
-        }, 200);
+        });
       });
     };
     document.head.appendChild(script);
