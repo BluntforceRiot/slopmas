@@ -303,15 +303,16 @@ function resize() {
 }
 
 function startGame() {
-  // Call init with WAD base64 and map JSON as strings
-  const rc = doomasInit(wadB64, mapJson);
+  // Set WAD b64 as JS global, then call init
+  window.wadB64 = wadB64;
+  const rc = goImports.init(0);
   if (rc !== 0) {
     console.error('DOOMAS init failed:', rc);
     return;
   }
   
-  frameW = doomasGetFrameW();
-  frameH = doomasGetFrameH();
+  frameW = goImports.getFrameW();
+  frameH = goImports.getFrameH();
   
   // Render the Grinch face on the HUD
   renderFace();
@@ -325,19 +326,20 @@ function startGame() {
     const dt = Math.min((time - lastTime) / 1000, 0.1);
     lastTime = time;
     
-    doomasTick(dt);
-    doomasRender();
+    goImports.tick(dt);
+    goImports.render();
     
-    // Get frame data directly from Go (returns Uint8Array)
-    const frameBytes = doomasGetFrameData();
-    if (frameBytes && frameData) {
-      frameData.data.set(new Uint8Array(frameBytes.buffer || frameBytes));
+    // Copy frame data from WASM memory to canvas
+    const dataPtr = goImports.getFrameDataPtr();
+    if (dataPtr && frameData && goMemory) {
+      const bytes = new Uint8Array(goMemory.buffer, dataPtr, frameW * frameH * 4);
+      frameData.data.set(bytes);
       ctx.putImageData(frameData, 0, 0);
     }
     
     // Update HUD
-    document.getElementById('health-val').textContent = doomasGetHealth() + '%';
-    document.getElementById('ammo-val').textContent = doomasGetAmmo();
+    document.getElementById('health-val').textContent = goImports.getHealth() + '%';
+    document.getElementById('ammo-val').textContent = goImports.getAmmo();
     
     requestAnimationFrame(gameLoop);
   }
@@ -369,11 +371,11 @@ function showMsg(text, dur) {
 
 // --- Input ---
 document.addEventListener('keydown', e => {
-  if (typeof doomasKeyDown !== 'undefined') {
-    doomasKeyDown(e.code);
+  if (goImports) {
+    goImports.keyDown(strToPtr(e.code), e.code.length);
   }
-  if (e.code === 'Space' && typeof doomasFire !== 'undefined') {
-    doomasFire();
+  if (e.code === 'Space' && goImports) {
+    goImports.fire();
     e.preventDefault();
   }
   if (e.code === 'KeyR') {
@@ -382,14 +384,37 @@ document.addEventListener('keydown', e => {
 });
 
 document.addEventListener('keyup', e => {
-  if (typeof doomasKeyUp !== 'undefined') {
-    doomasKeyUp(e.code);
+  if (goImports) {
+    goImports.keyUp(strToPtr(e.code), e.code.length);
   }
 });
 
 canvas.addEventListener('click', () => {
-  if (typeof doomasFire !== 'undefined') doomasFire();
+  if (goImports) goImports.fire();
 });
+
+// String to WASM pointer
+let strBuf = new Uint8Array(4096);
+let strBufPtr = 0;
+
+function strToPtr(s) {
+  const bytes = new TextEncoder().encode(s);
+  if (!goMemory) return 0;
+  if (strBufPtr === 0) {
+    strBufPtr = 512 * 1024;
+  }
+  const needed = strBufPtr + bytes.length;
+  const have = goMemory.buffer.byteLength;
+  if (have < needed) {
+    goMemory.grow(Math.ceil((needed - have) / 65536) + 1);
+  }
+  if (bytes.length > strBuf.length) {
+    strBuf = new Uint8Array(bytes.length * 2);
+  }
+  strBuf.set(bytes);
+  new Uint8Array(goMemory.buffer, strBufPtr, bytes.length).set(strBuf.subarray(0, bytes.length));
+  return strBufPtr;
+}
 
 // --- Mobile joystick ---
 const joyZone = document.getElementById('joystick-zone');
@@ -413,20 +438,20 @@ joyZone.addEventListener('touchmove', e => {
   const clamp = Math.min(dist, 1);
   const nx = dist > 0 ? dx / dist * clamp : 0;
   const ny = dist > 0 ? dy / dist * clamp : 0;
-  if (typeof doomasSetJoystick !== 'undefined') doomasSetJoystick(nx, ny);
+  if (goImports) goImports.setJoystick(nx, ny);
   joyKnob.style.transform = `translate(calc(-50% + ${nx * 40}px), calc(-50% + ${ny * 40}px))`;
   e.preventDefault();
 }, { passive: false });
 
 joyZone.addEventListener('touchend', e => {
   joyTouch = false;
-  if (typeof doomasClearJoystick !== 'undefined') doomasClearJoystick();
+  if (goImports) goImports.clearJoystick();
   joyKnob.style.transform = 'translate(-50%, -50%)';
   e.preventDefault();
 }, { passive: false });
 
 document.getElementById('fire-btn').addEventListener('touchstart', e => {
-  if (typeof doomasFire !== 'undefined') doomasFire();
+  if (goImports) goImports.fire();
   e.preventDefault();
 }, { passive: false });
 
@@ -446,23 +471,42 @@ if (isMobile) {
 function boot() {
   // Load WASM
   fetch(wasmUrl + '?v=' + Date.now()).then(r => r.arrayBuffer()).then(buf => {
-    // For Go WASM, we need the runtime bridge
     const script = document.createElement('script');
     script.src = 'wasm_exec.js';
     script.onload = () => {
       const go = new Go();
       WebAssembly.instantiate(buf, go.importObject).then(result => {
-        // Start the Go runtime. main() blocks forever in WASM mode,
-        // so go.run() never resolves. Instead, main() calls doomasReady()
-        // when it has registered all JS functions.
-        window.doomasReady = () => {
-          // Go has registered all doomas* functions on the global scope.
-          // Now start the game.
+        // Set the WAD b64 as a JS global that Go can read
+        window.wadB64 = wadB64;
+        
+        // Start the Go runtime (main blocks with select{})
+        go.run(result.instance);
+        
+        // Give the runtime a moment to initialize, then set up
+        setTimeout(() => {
+          const ex = result.instance.exports;
+          goImports = {
+            init: ex.doomasInit,
+            tick: ex.doomasTick,
+            render: ex.doomasRender,
+            getFrameW: ex.doomasGetFrameW,
+            getFrameH: ex.doomasGetFrameH,
+            getFrameDataPtr: ex.doomasGetFrameDataPtr,
+            setViewport: ex.doomasSetViewport,
+            keyDown: ex.doomasKeyDown,
+            keyUp: ex.doomasKeyUp,
+            fire: ex.doomasFire,
+            setJoystick: ex.doomasSetJoystick,
+            clearJoystick: ex.doomasClearJoystick,
+            getHealth: ex.doomasGetHealth,
+            getAmmo: ex.doomasGetAmmo,
+            getEntityCount: ex.doomasGetEntityCount,
+          };
+          goMemory = result.instance.exports.mem;
+          
           resize();
           startGame();
-        };
-        
-        go.run(result.instance);
+        }, 500);
       });
     };
     document.head.appendChild(script);
