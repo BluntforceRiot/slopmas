@@ -295,7 +295,7 @@ function resize() {
   canvas.style.width = Math.floor(iw / dpr) + 'px';
   canvas.style.height = Math.floor(ih / dpr) + 'px';
   
-  if (goImports && goImports.setViewport) {
+  if (typeof goImports !== 'undefined' && goImports && goImports.setViewport) {
     goImports.setViewport(canvas.width, canvas.height);
   }
   frameW = canvas.width;
