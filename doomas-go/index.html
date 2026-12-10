@@ -493,7 +493,7 @@ function boot() {
         
         // Give the Go runtime a tick to allocate memory
         setTimeout(() => {
-          goMemory = result.instance.exports.memory;
+          goMemory = result.instance.exports.mem;
           goImports = {
             init: result.instance.exports.init,
             setWadB64: result.instance.exports.setWadB64,
