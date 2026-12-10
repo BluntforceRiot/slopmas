@@ -303,8 +303,8 @@ function resize() {
 }
 
 function startGame() {
-  // Call init with WAD base64 string
-  const rc = doomasInit(wadB64);
+  // Call init with WAD base64 and map JSON
+  const rc = doomasInit(wadB64, mapJson);
   if (rc !== 0) {
     console.error('DOOMAS init failed:', rc);
     return;
