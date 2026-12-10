@@ -476,7 +476,7 @@ if (isMobile) {
 
 function boot() {
   // Load WASM
-  fetch(wasmUrl).then(r => r.arrayBuffer()).then(buf => {
+  fetch(wasmUrl + '?v=' + Date.now()).then(r => r.arrayBuffer()).then(buf => {
     // Set up imports object
     goImports = {
       // We'll use a global env object that WASM imports
