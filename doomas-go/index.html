@@ -308,12 +308,20 @@ function startGame() {
   // Decode WAD
   const wadBytes = Uint8Array.from(atob(wadB64), c => c.charCodeAt(0));
   
-  // Allocate WASM memory for WAD data
-  const wadPtr = goMemory.length;
-  new Uint8Array(goMemory.buffer, wadPtr, wadBytes.length).set(wadBytes);
+  // Grow WASM memory to fit the WAD data (pages are 64KB)
+  const neededPages = Math.ceil(wadBytes.length / 65536) + 16; // +16 pages for heap
+  if (goMemory.length < neededPages) {
+    goMemory.grow(neededPages - goMemory.length);
+  }
   
-  // Call init
-  const rc = goImports.init(wadPtr, wadBytes.length, 0, 0);
+  // Write WAD data to WASM memory
+  const wadPtr = goMemory.length - wadBytes.length - 65536; // leave room at end
+  // Actually, use a fixed offset after the initial data
+  const writePtr = 1024 * 1024; // 1MB offset — safe for WAD data
+  new Uint8Array(goMemory.buffer, writePtr, wadBytes.length).set(wadBytes);
+  
+  // Call init with the pointer
+  const rc = goImports.init(writePtr, wadBytes.length, 0, 0);
   if (rc !== 0) {
     console.error('DOOMAS init failed:', rc);
     return;
@@ -402,17 +410,24 @@ canvas.addEventListener('click', () => {
 });
 
 // String to WASM pointer (write to memory, return pointer)
-let strBuf = new Uint8Array(256);
+let strBuf = new Uint8Array(1024);
 let strBufPtr = 0;
 
 function strToPtr(s) {
   const bytes = new TextEncoder().encode(s);
+  // Ensure we have memory
+  if (strBufPtr === 0 && goMemory) {
+    // Use a high offset for string buffers
+    strBufPtr = 512 * 1024; // 512KB offset
+    if (goMemory.length * 65536 < strBufPtr + bytes.length) {
+      goMemory.grow(Math.ceil((strBufPtr + bytes.length) / 65536) - goMemory.length + 1);
+    }
+  }
   if (bytes.length > strBuf.length) {
     strBuf = new Uint8Array(bytes.length * 2);
-    strBufPtr = goMemory.length;
-    new Uint8Array(goMemory.buffer, strBufPtr, strBuf.length).set(strBuf);
   }
-  new Uint8Array(goMemory.buffer, strBufPtr, bytes.length).set(bytes);
+  strBuf.set(bytes);
+  new Uint8Array(goMemory.buffer, strBufPtr, bytes.length).set(strBuf.subarray(0, bytes.length));
   return strBufPtr;
 }
 
