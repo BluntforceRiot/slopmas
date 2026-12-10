@@ -492,11 +492,12 @@ function boot() {
     script.onload = () => {
       const go = new Go();
       WebAssembly.instantiate(buf, go.importObject).then(result => {
-        // Start the Go runtime and wait for it to initialize.
-        // In WASM mode, main() returns immediately, so go.run() resolves.
-        go.run(result.instance).then(() => {
-          // Go program has exited main(), but wasmexport functions keep it alive.
-          // Now set up the imports — memory is allocated.
+        // Start the Go runtime. main() blocks forever in WASM mode,
+        // so go.run() never resolves. We use setTimeout to give the
+        // runtime time to initialize before setting up imports.
+        go.run(result.instance);
+        
+        setTimeout(() => {
           goMemory = result.instance.exports.mem;
           goImports = {
             init: result.instance.exports.init,
@@ -519,7 +520,7 @@ function boot() {
           
           resize();
           startGame();
-        });
+        }, 500);
       });
     };
     document.head.appendChild(script);
