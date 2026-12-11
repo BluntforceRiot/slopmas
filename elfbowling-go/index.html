@@ -98,6 +98,61 @@ elfImg.onload=()=>{elfReady=true;};
 const LANE_W=42,LANE_L=720,PIN_R=2.4,BALL_R=4.26;
 const FRICTION=0.03;
 
+// --- Audio (Web Audio API sound effects) ---
+let audioCtx=null;
+function initAudio(){if(!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();}
+function playSound(type){
+  if(!audioCtx)return;
+  const now=audioCtx.currentTime;
+  const g=audioCtx.createGain();
+  g.connect(audioCtx.destination);
+  if(type==="throw"){
+    // Whoosh: noise burst with lowpass sweep
+    const buf=audioCtx.createBuffer(1,audioCtx.sampleRate*0.4,audioCtx.sampleRate);
+    const d=buf.getChannelData(0);
+    for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1);
+    const src=audioCtx.createBufferSource();src.buffer=buf;
+    const filt=audioCtx.createBiquadFilter();filt.type="lowpass";
+    filt.frequency.setValueAtTime(2000,now);filt.frequency.exponentialRampToValueAtTime(200,now+0.3);
+    g.gain.setValueAtTime(0.15,now);g.gain.exponentialRampToValueAtTime(0.001,now+0.35);
+    src.connect(filt);filt.connect(g);src.start(now);src.stop(now+0.4);
+  }else if(type==="hit"){
+    // Wood thunk: short noise burst + low sine
+    const osc=audioCtx.createOscillator();osc.type="sine";
+    osc.frequency.setValueAtTime(120,now);osc.frequency.exponentialRampToValueAtTime(60,now+0.15);
+    g.gain.setValueAtTime(0.3,now);g.gain.exponentialRampToValueAtTime(0.001,now+0.15);
+    osc.connect(g);osc.start(now);osc.stop(now+0.15);
+    const buf=audioCtx.createBuffer(1,audioCtx.sampleRate*0.08,audioCtx.sampleRate);
+    const d=buf.getChannelData(0);
+    for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*0.5;
+    const src=audioCtx.createBufferSource();src.buffer=buf;
+    const g2=audioCtx.createGain();g2.gain.setValueAtTime(0.15,now);g2.gain.exponentialRampToValueAtTime(0.001,now+0.08);
+    src.connect(g2);g2.connect(audioCtx.destination);src.start(now);src.stop(now+0.08);
+  }else if(type==="strike"){
+    // Fanfare: rising triad
+    const notes=[523,659,784,1047];
+    notes.forEach((f,i)=>{
+      const osc=audioCtx.createOscillator();osc.type="square";
+      const gn=audioCtx.createGain();
+      osc.frequency.setValueAtTime(f,now+i*0.12);
+      gn.gain.setValueAtTime(0.12,now+i*0.12);gn.gain.exponentialRampToValueAtTime(0.001,now+i*0.12+0.3);
+      osc.connect(gn);gn.connect(audioCtx.destination);osc.start(now+i*0.12);osc.stop(now+i*0.12+0.3);
+    });
+  }else if(type==="gutter"){
+    // Sad trombone: descending
+    const osc=audioCtx.createOscillator();osc.type="sawtooth";
+    osc.frequency.setValueAtTime(300,now);osc.frequency.exponentialRampToValueAtTime(100,now+0.5);
+    g.gain.setValueAtTime(0.1,now);g.gain.exponentialRampToValueAtTime(0.001,now+0.5);
+    osc.connect(g);osc.start(now);osc.stop(now+0.5);
+  }else if(type==="roll"){
+    // Ball rolling: low rumble
+    const osc=audioCtx.createOscillator();osc.type="sine";
+    osc.frequency.setValueAtTime(50,now);osc.frequency.linearRampToValueAtTime(40,now+0.3);
+    g.gain.setValueAtTime(0.08,now);g.gain.exponentialRampToValueAtTime(0.001,now+0.3);
+    osc.connect(g);osc.start(now);osc.stop(now+0.3);
+  }
+}
+
 // --- Game state ---
 let ball={x:LANE_W/2,y:60,vx:0,vy:0,spin:0,active:false,rot:0,guttered:false}; // start 60" up the lane so it's visible above the elf
 let pins=[];
@@ -155,7 +210,8 @@ addEventListener("resize",resize);resize();
 function laneToScreen(lx,ly){
   const t=ly/LANE_L;
   const screenY=H*0.82-t*H*0.65;
-  const nearW=W*0.7,farW=W*0.35;
+  // Lane is NARROWER: nearW=0.45*W, farW=0.22*W (original proportions)
+  const nearW=W*0.45,farW=W*0.22;
   const laneW=nearW+(farW-nearW)*t;
   const centerX=W/2;
   const screenX=centerX+(lx/LANE_W-0.5)*laneW;
@@ -190,7 +246,8 @@ function render(){
 
 function drawLane(){
   const topY=H*0.15,botY=H*0.82;
-  const topW=W*0.35,botW=W*0.7;
+  // Narrower lane matching the original proportions
+  const topW=W*0.22,botW=W*0.45;
   const cx=W/2;
 
   ctx.save();
@@ -231,12 +288,13 @@ function drawLane(){
   ctx.restore();
 }
 
-// Draw an elf-pin (small elf character)
+// Draw an elf-pin (small elf character) — BIGGER, like the original
 function drawPin(p){
   const[sx,sy]=laneToScreen(p.x,p.y);
   if(sx<-30||sx>W+30||sy<-30||sy>H+30)return;
-  const scale=1-(sy/H)*0.3;
-  const r=16*scale; // bigger elf pins
+  // Bigger scale: near = 0.9, far = 0.55 (original elves were large)
+  const scale=0.9-(sy/H)*0.35;
+  const r=24*scale; // bigger elf pins — was 16, now 24
 
   ctx.save();
   ctx.translate(sx,sy);
@@ -317,12 +375,12 @@ function drawBall(){
   ctx.restore();
 }
 
-// Draw Santa at the foul line (using the elf sprite sheet as Santa's poses)
+// Draw Santa at the foul line (using the elf sprite sheet as Santa's poses) — BIGGER
 function drawSanta(){
   if(!elfReady)return;
   // Offset to the left so it doesn't block the THROW button
   const ex=W/2-Math.min(W,H)*0.2,ey=H*0.84;
-  const es=Math.min(W,H)*0.10; // smaller elf
+  const es=Math.min(W,H)*0.18; // BIGGER Santa — was 0.10, now 0.18
 
   // Pose: 0=idle, 1=holding ball (windup), 2=celebrate, 3=sad
   let pose=0;
@@ -406,7 +464,7 @@ function tick(dt){
       if(ball.x<BALL_R||ball.x>LANE_W-BALL_R){
         ball.vx*=0.5;
         ball.x=Math.max(BALL_R,Math.min(LANE_W-BALL_R,ball.x));
-        if(!ball.guttered){ball.guttered=true;setTaunt("GUTTER!");showElfTaunt();}
+        if(!ball.guttered){ball.guttered=true;setTaunt("GUTTER!");playSound("gutter");showElfTaunt();}
       }
 
       if(ball.y>=LANE_L-40){
@@ -421,6 +479,7 @@ function tick(dt){
             p.vx=Math.cos(ang)*impact;p.vy=Math.sin(ang)*impact;
             ball.vx*=0.85;ball.vy*=0.85;
             p.fallen=true;p.standing=false;
+            playSound("hit");
             // Chain
             for(let j=0;j<pins.length;j++){
               if(j===i||!pins[j].standing)continue;
@@ -441,6 +500,9 @@ function tick(dt){
 
       if(ball.y>LANE_L+10){ball.active=false;throwPhase=4;}
     }
+
+    // Play roll rumble while ball is moving
+    if(ball.active&&throwPhase<=2&&Math.random()<0.05)playSound("roll");
 
     for(const p of pins){
       if(p.fallen&&(Math.abs(p.vx)>0.1||Math.abs(p.vy)>0.1)){
@@ -468,6 +530,7 @@ function finishRoll(){
     firstRollFallen=fallen;
     if(fallen===10){
       setTaunt("STRIKE!");
+      playSound("strike");
       score+=10;
       roll=1;rackPins();frame++;resetBall();
       if(frame>10)endGame();
@@ -529,12 +592,14 @@ function gameLoop(time){
 // --- Controls ---
 function doThrow(){
   if(throwing||gameOver)return;
+  initAudio();
   // Use the CURRENT aim marker position and power
   ball.vx=aimPos*3.0;
   ball.vy=power*0.8*400; // power 0-1 → velocity 0-320 (reaches pins in ~2s)
   ball.spin=aimPos*0.5; // slight curve in aim direction
   ball.active=true;ball.guttered=false;
   throwing=true;throwPhase=1;throwTimer=0;
+  playSound("throw");
   if(navigator.vibrate)navigator.vibrate(50);
 }
 
@@ -569,6 +634,7 @@ $("againBtn").addEventListener("click",()=>{
 
 // --- Boot ---
 $("title").addEventListener("click",()=>{
+  initAudio();
   $("title").style.display="none";
   started=true;resize();
   requestAnimationFrame(gameLoop);
