@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Ade's Elf Bowling Christmas 2026</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#0a0e14;font-family:'Segoe UI',system-ui,-apple-system,sans-serif;color:#e0e0e0;touch-action:none;-webkit-user-select:none;user-select:none}
+#wrap{position:fixed;inset:0}
+canvas{display:block;width:100%;height:100%}
+/* --- HUD --- */
+#hud{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:space-around;align-items:center;padding:8px 16px calc(8px + env(safe-area-inset-bottom));background:linear-gradient(to top,rgba(10,14,20,.95),rgba(10,14,20,.7));border-top:1px solid rgba(74,222,128,.25);z-index:10}
+#hud .stat{display:flex;flex-direction:column;align-items:center;gap:2px}
+#hud .stat .label{font-size:10px;color:#6a7a8a;text-transform:uppercase;letter-spacing:1px}
+#hud .stat .value{font-size:20px;font-weight:700;color:#4ade80}
+/* --- Title --- */
+#title{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,rgba(15,25,20,.97),rgba(8,12,18,.99));z-index:100;cursor:pointer}
+#title h1{font-size:clamp(28px,6vw,48px);color:#4ade80;text-shadow:0 0 30px rgba(74,222,128,.4);margin-bottom:4px;letter-spacing:2px}
+#title h2{font-size:clamp(14px,3vw,22px);color:#c0c8d0;margin-bottom:28px;font-weight:400}
+#title .start{font-size:clamp(16px,3.5vw,26px);color:#fbbf24;animation:pulse 1.5s infinite}
+#title .slopmas{position:absolute;bottom:16px;font-size:11px;color:#3a4a5a;letter-spacing:1px}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+/* --- Aim marker --- */
+#aimBar{position:fixed;bottom:56px;left:50%;transform:translateX(-50%);width:min(300px,80vw);height:40px;background:rgba(20,30,40,.8);border:2px solid rgba(74,222,128,.3);border-radius:20px;z-index:10;display:flex;align-items:center;justify-content:center;cursor:pointer}
+#aimMarker{width:6px;height:32px;background:#fbbf24;border-radius:3px;position:absolute;left:50%;transform:translateX(-50%);transition:none;box-shadow:0 0 10px rgba(251,191,36,.5)}
+#aimLabel{position:absolute;top:-20px;left:50%;transform:translateX(-50%);font-size:11px;color:#6a7a8a;letter-spacing:1px}
+/* --- Power --- */
+#powerBar{position:fixed;bottom:104px;left:50%;transform:translateX(-50%);width:min(300px,80vw);height:24px;background:rgba(20,30,40,.8);border:2px solid rgba(251,191,36,.3);border-radius:12px;z-index:10;overflow:hidden;cursor:pointer}
+#powerFill{height:100%;background:linear-gradient(90deg,#4ade80,#fbbf24,#ef4444);border-radius:10px;width:0%;transition:width .05s}
+#powerLabel{position:absolute;top:-18px;left:50%;transform:translateX(-50%);font-size:11px;color:#6a7a8a;letter-spacing:1px}
+/* --- Throw button --- */
+#throwBtn{position:fixed;bottom:140px;left:50%;transform:translateX(-50%);padding:14px 40px;background:rgba(74,222,128,.2);border:2px solid rgba(74,222,128,.6);border-radius:12px;color:#4ade80;font-size:18px;font-family:inherit;cursor:pointer;z-index:10;min-width:120px;min-height:48px}
+#throwBtn:active{background:rgba(74,222,128,.4)}
+#throwBtn:disabled{opacity:.3}
+/* --- Taunt --- */
+#taunt{position:fixed;top:30%;left:50%;transform:translate(-50%,-50%) scale(0);font-size:clamp(36px,8vw,64px);font-weight:800;color:#fbbf24;text-shadow:0 0 40px rgba(251,191,36,.7),0 4px 12px rgba(0,0,0,.5);z-index:50;pointer-events:none;opacity:0;transition:opacity .2s,transform .3s cubic-bezier(.34,1.56,.64,1)}
+#taunt.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+/* --- Elf taunt speech --- */
+#elfTaunt{position:fixed;top:18%;left:50%;transform:translateX(-50%);font-size:clamp(13px,2.5vw,16px);color:#a0b0c0;font-style:italic;z-index:50;pointer-events:none;opacity:0;transition:opacity .3s;text-align:center;max-width:80vw}
+#elfTaunt.show{opacity:1}
+/* --- Game Over --- */
+#gameover{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(8,12,18,.92);z-index:90;text-align:center;padding:24px}
+#gameover.show{display:flex}
+#gameover h1{font-size:clamp(28px,6vw,44px);color:#4ade80;margin-bottom:8px}
+#gameover .final{font-size:clamp(48px,12vw,80px);font-weight:800;color:#fbbf24;margin:12px 0}
+#gameover .rank{font-size:18px;color:#c0c8d0;margin-bottom:24px}
+#gameover button{padding:14px 32px;background:#4ade80;color:#052e16;border:0;border-radius:10px;font-size:18px;font-weight:700;cursor:pointer}
+@media(min-width:768px){
+  #aimBar,#powerBar{width:360px}
+  #throwBtn{padding:16px 48px;font-size:20px}
+}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="c"></canvas></div>
+
+<div id="hud">
+  <div class="stat"><span class="label">Elves</span><span class="value" id="pinsVal">10</span></div>
+  <div class="stat"><span class="label">Score</span><span class="value" id="scoreVal">0</span></div>
+  <div class="stat"><span class="label">Frame</span><span class="value" id="frameVal">1</span></div>
+</div>
+
+<div id="aimBar"><span id="aimLabel">AIM — click to stop</span><div id="aimMarker"></div></div>
+<div id="powerBar"><span id="powerLabel">POWER</span><div id="powerFill"></div></div>
+<button id="throwBtn">THROW</button>
+<div id="taunt"></div>
+<div id="elfTaunt"></div>
+
+<div id="gameover">
+  <h1>GAME OVER</h1>
+  <div class="final" id="finalScore">0</div>
+  <div class="rank" id="rankText"></div>
+  <button id="againBtn">BOWL AGAIN</button>
+</div>
+
+<div id="title">
+  <h1>🎳 Ade's Elf Bowling</h1>
+  <h2>Christmas 2026</h2>
+  <div class="start">[ TAP TO START ]</div>
+  <div class="slopmas">SLOPMAS · A Pure-JS HD Remaster · Entry 18 of 30</div>
+</div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const cv=$("c"),ctx=cv.getContext("2d");
+let W=0,H=0,DPR=1;
+let started=false,gameOver=false;
+
+// --- Elf sprite sheet (4 poses for Santa: idle, holding ball, celebrate, sad) ---
+const elfImg=new Image();
+elfImg.src="elf-sprites-hd.png";
+let elfReady=false;
+elfImg.onload=()=>{elfReady=true;};
+
+// --- Constants ---
+const LANE_W=42,LANE_L=720,PIN_R=2.4,BALL_R=4.26;
+const FRICTION=0.03;
+
+// --- Game state ---
+let ball={x:LANE_W/2,y:60,vx:0,vy:0,spin:0,active:false,rot:0,guttered:false}; // start 60" up the lane so it's visible above the elf
+let pins=[];
+let aimPos=0; // -1 to 1, animated marker
+let aimDir=1; // marker sweep direction
+let power=0;  // 0 to 1, animated
+let powerDir=1;
+let throwing=false,throwPhase=0,throwTimer=0;
+let score=0,frame=1,roll=0;
+let firstRollFallen=0;
+let tauntText="",tauntTimer=0;
+let elfTauntText="",elfTauntTimer=0;
+
+// Elf taunt lines (the elves distract/tease/humiliate)
+const ELF_TAUNTS=[
+  "Hey Santa, your belt's not holding up the workload AND the pants.",
+  "Is that a 16-pound ball or are you just happy to see us?",
+  "My union card says 'dodge this.'",
+  "You call THAT a release? My grandma rolls harder.",
+  "Gutter ball? Nice. That's two of us in the gutter.",
+  "Santa, you've been hitting the cookies AND the bowling ball.",
+  "We're on break. And on strike. And on YOUR thrown elbow.",
+  "That's the worst spare I've ever seen. And I've seen the workshop.",
+  "Rudolph has better aim and he's colorblind.",
+  "Nice try, Jolly Old Elf. Try not to trip on your own belt."
+];
+
+// Pin positions (standard 10-pin triangle)
+function pinPositions(){
+  const by=LANE_L-24,s=12,r=10.39;
+  return [
+    [LANE_W/2,by],
+    [LANE_W/2-s/2,by-r],[LANE_W/2+s/2,by-r],
+    [LANE_W/2-s,by-2*r],[LANE_W/2,by-2*r],[LANE_W/2+s,by-2*r],
+    [LANE_W/2-1.5*s,by-3*r],[LANE_W/2-.5*s,by-3*r],[LANE_W/2+.5*s,by-3*r],[LANE_W/2+1.5*s,by-3*r]
+  ];
+}
+function rackPins(){
+  const pos=pinPositions();
+  pins=pos.map(p=>({x:p[0],y:p[1],vx:0,vy:0,angle:0,standing:true,fallen:false,taunted:false}));
+}
+rackPins();
+
+// --- Resize ---
+function resize(){
+  DPR=Math.min(2,devicePixelRatio||1);
+  W=innerWidth;H=innerHeight;
+  cv.width=W*DPR;cv.height=H*DPR;
+  cv.style.width=W+"px";cv.style.height=H+"px";
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+addEventListener("resize",resize);resize();
+
+// --- Coordinate helpers ---
+function laneToScreen(lx,ly){
+  const t=ly/LANE_L;
+  const screenY=H*0.82-t*H*0.65;
+  const nearW=W*0.7,farW=W*0.35;
+  const laneW=nearW+(farW-nearW)*t;
+  const centerX=W/2;
+  const screenX=centerX+(lx/LANE_W-0.5)*laneW;
+  return[screenX,screenY];
+}
+
+// --- Render ---
+function render(){
+  ctx.clearRect(0,0,W,H);
+  const bg=ctx.createLinearGradient(0,0,0,H);
+  bg.addColorStop(0,"#0c1220");bg.addColorStop(0.5,"#0a0e18");bg.addColorStop(1,"#060a10");
+  ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+
+  drawLane();
+
+  // Pins (back to front)
+  const sortedPins=[...pins].sort((a,b)=>b.y-a.y);
+  for(const p of sortedPins){
+    if(p.x<-50||p.y<-50)continue;
+    drawPin(p);
+  }
+
+  // Ball
+  if(ball.active||throwPhase===0)drawBall();
+
+  // Santa at foul line
+  drawSanta();
+
+  // Aim guide
+  if(!throwing)drawAimGuide();
+}
+
+function drawLane(){
+  const topY=H*0.15,botY=H*0.82;
+  const topW=W*0.35,botW=W*0.7;
+  const cx=W/2;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(cx-botW/2,botY);ctx.lineTo(cx+botW/2,botY);
+  ctx.lineTo(cx+topW/2,topY);ctx.lineTo(cx-topW/2,topY);
+  ctx.closePath();
+
+  const wood=ctx.createLinearGradient(0,topY,0,botY);
+  wood.addColorStop(0,"#8B6914");wood.addColorStop(0.3,"#A0782A");
+  wood.addColorStop(0.5,"#B8860B");wood.addColorStop(0.7,"#A07828");wood.addColorStop(1,"#8B6914");
+  ctx.fillStyle=wood;ctx.fill();
+
+  // Wood grain
+  ctx.strokeStyle="rgba(139,105,20,.25)";ctx.lineWidth=1;
+  for(let i=0;i<20;i++){
+    const t=i/20;const y=topY+(botY-topY)*t;const w=botW+(topW-botW)*t;
+    ctx.beginPath();ctx.moveTo(cx-w/2,y);ctx.lineTo(cx+w/2,y);ctx.stroke();
+  }
+
+  // Gutters
+  ctx.strokeStyle="rgba(60,80,60,.5)";ctx.lineWidth=3;
+  ctx.beginPath();ctx.moveTo(cx-botW/2,botY);ctx.lineTo(cx-topW/2,topY);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(cx+botW/2,botY);ctx.lineTo(cx+topW/2,topY);ctx.stroke();
+
+  // Foul line
+  const flY=H*0.79;
+  ctx.strokeStyle="rgba(200,200,200,.4)";ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(cx-botW/2+10,flY);ctx.lineTo(cx+botW/2-10,flY);ctx.stroke();
+
+  // Arrows
+  const arrowY=H*0.52;
+  ctx.fillStyle="rgba(200,180,120,.2)";
+  for(let i=-2;i<=2;i++){
+    const ax=cx+i*W*0.04;
+    ctx.beginPath();ctx.moveTo(ax,arrowY-8);ctx.lineTo(ax-5,arrowY+4);ctx.lineTo(ax+5,arrowY+4);ctx.closePath();ctx.fill();
+  }
+  ctx.restore();
+}
+
+// Draw an elf-pin (small elf character)
+function drawPin(p){
+  const[sx,sy]=laneToScreen(p.x,p.y);
+  if(sx<-30||sx>W+30||sy<-30||sy>H+30)return;
+  const scale=1-(sy/H)*0.3;
+  const r=16*scale; // bigger elf pins
+
+  ctx.save();
+  ctx.translate(sx,sy);
+  if(p.fallen){ctx.rotate(p.angle);ctx.globalAlpha=0.6;}
+
+  // Shadow
+  ctx.fillStyle="rgba(0,0,0,.15)";
+  ctx.beginPath();ctx.ellipse(2,r*0.4,r*0.6,r*0.2,0,0,Math.PI*2);ctx.fill();
+
+  // Elf body (green tunic)
+  ctx.fillStyle=p.fallen?"#5a7a5a":"#2d8a4e";
+  ctx.beginPath();
+  ctx.moveTo(-r*0.4,r*0.3);
+  ctx.lineTo(r*0.4,r*0.3);
+  ctx.lineTo(r*0.25,-r*0.2);
+  ctx.lineTo(-r*0.25,-r*0.2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Elf head (skin tone)
+  ctx.fillStyle=p.fallen?"#c0a080":"#e8c8a0";
+  ctx.beginPath();ctx.arc(0,-r*0.45,r*0.3,0,Math.PI*2);ctx.fill();
+
+  // Elf hat (red/green striped)
+  ctx.fillStyle=p.fallen?"#8a3030":"#cc3333";
+  ctx.beginPath();
+  ctx.moveTo(-r*0.25,-r*0.55);
+  ctx.lineTo(r*0.25,-r*0.55);
+  ctx.lineTo(0,-r*1.0);
+  ctx.closePath();
+  ctx.fill();
+  // Hat pom-pom
+  ctx.fillStyle=p.fallen?"#6a8a6a":"#4ade80";
+  ctx.beginPath();ctx.arc(0,-r*1.0,r*0.1,0,Math.PI*2);ctx.fill();
+
+  // Pointy ears
+  ctx.fillStyle=p.fallen?"#c0a080":"#e8c8a0";
+  ctx.beginPath();ctx.moveTo(-r*0.3,-r*0.45);ctx.lineTo(-r*0.5,-r*0.6);ctx.lineTo(-r*0.25,-r*0.5);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.moveTo(r*0.3,-r*0.45);ctx.lineTo(r*0.5,-r*0.6);ctx.lineTo(r*0.25,-r*0.5);ctx.closePath();ctx.fill();
+
+  // Belt
+  ctx.fillStyle="#8B6914";
+  ctx.fillRect(-r*0.35,r*0.05,r*0.7,r*0.08);
+  ctx.fillStyle="#fbbf24";
+  ctx.fillRect(-r*0.06,r*0.02,r*0.12,r*0.14);
+
+  ctx.restore();
+}
+
+function drawBall(){
+  const[sx,sy]=laneToScreen(ball.x,ball.y);
+  if(sx<-40||sx>W+40||sy<-40||sy>H+40)return;
+  const scale=1-(sy/H)*0.35;
+  const r=16*scale;
+
+  ctx.save();ctx.translate(sx,sy);
+
+  // Shadow
+  ctx.fillStyle="rgba(0,0,0,.2)";
+  ctx.beginPath();ctx.ellipse(3,r*0.3,r*0.85,r*0.3,0,0,Math.PI*2);ctx.fill();
+
+  // Ball — dark blue/black bowling ball with specular
+  const grad=ctx.createRadialGradient(-r*0.3,-r*0.3,0,0,0,r*1.1);
+  grad.addColorStop(0,"#4a6a9a");grad.addColorStop(0.4,"#2a4a7a");
+  grad.addColorStop(0.8,"#1a2a4a");grad.addColorStop(1,"#0a1525");
+  ctx.fillStyle=grad;
+  ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
+
+  // Specular
+  ctx.fillStyle="rgba(255,255,255,.3)";
+  ctx.beginPath();ctx.ellipse(-r*0.25,-r*0.3,r*0.25,r*0.15,-.3,0,Math.PI*2);ctx.fill();
+
+  // Finger holes
+  ctx.fillStyle="rgba(10,20,40,.5)";
+  const holes=[[-r*0.12,-r*0.12,r*0.08],[r*0.08,-r*0.18,r*0.07],[0,r*0.06,r*0.06]];
+  for(const[hx,hy,hr]of holes){ctx.beginPath();ctx.arc(hx,hy,hr,0,Math.PI*2);ctx.fill();}
+
+  ctx.restore();
+}
+
+// Draw Santa at the foul line (using the elf sprite sheet as Santa's poses)
+function drawSanta(){
+  if(!elfReady)return;
+  // Offset to the left so it doesn't block the THROW button
+  const ex=W/2-Math.min(W,H)*0.2,ey=H*0.84;
+  const es=Math.min(W,H)*0.10; // smaller elf
+
+  // Pose: 0=idle, 1=holding ball (windup), 2=celebrate, 3=sad
+  let pose=0;
+  if(throwPhase>=1&&throwPhase<=2)pose=1;
+  else if(tauntText==="STRIKE!")pose=2;
+  else if(tauntText==="GUTTER!")pose=3;
+  else if(!throwing)pose=0;
+
+  const sheetW=elfImg.naturalWidth,sheetH=elfImg.naturalHeight;
+  const poseW=sheetW/4;
+
+  // Key out green background
+  const oc=document.createElement("canvas");
+  const octx=oc.getContext("2d");
+  oc.width=Math.round(es);oc.height=Math.round(es*sheetH/poseW);
+  octx.drawImage(elfImg,pose*poseW,0,poseW,sheetH,0,0,oc.width,oc.height);
+
+  const id=octx.getImageData(0,0,oc.width,oc.height);
+  const d=id.data;
+  for(let i=0;i<d.length;i+=4){
+    if(d[i+1]>100&&d[i+1]>d[i]*1.3&&d[i+1]>d[i+2]*1.3)d[i+3]=0;
+  }
+  octx.putImageData(id,0,0);
+
+  ctx.save();
+  ctx.translate(ex-oc.width/2,ey-oc.height);
+  ctx.drawImage(oc,0,0);
+  ctx.restore();
+}
+
+function drawAimGuide(){
+  const[sx,sy]=laneToScreen(ball.x,ball.y);
+  const targetX=LANE_W/2+aimPos*LANE_W*0.35;
+  const[tx,ty]=laneToScreen(targetX,LANE_L*0.65);
+
+  ctx.save();
+  ctx.setLineDash([6,6]);
+  ctx.strokeStyle="rgba(255,255,100,.3)";
+  ctx.lineWidth=2;
+  ctx.beginPath();ctx.moveTo(sx,sy);
+  const cpx=(sx+tx)/2+aimPos*50;
+  ctx.quadraticCurveTo(cpx,(sy+ty)/2,tx,ty);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+}
+
+// --- Physics ---
+function tick(dt){
+  if(gameOver)return;
+
+  // Animate aim marker (sweeps left-right)
+  if(!throwing&&!gameOver){
+    aimPos+=aimDir*dt*1.2;
+    if(aimPos>1){aimPos=1;aimDir=-1;}
+    if(aimPos<-1){aimPos=-1;aimDir=1;}
+    $("aimMarker").style.left=`calc(50% + ${aimPos*45}%)`;
+  }
+
+  // Animate power bar (pulses up-down)
+  if(!throwing&&!gameOver){
+    power+=powerDir*dt*0.8;
+    if(power>1){power=1;powerDir=-1;}
+    if(power<0.2){power=0.2;powerDir=1;}
+    $("powerFill").style.width=`${power*100}%`;
+  }
+
+  if(throwing){
+    throwTimer+=dt;
+
+    if(ball.active){
+      ball.vx+=ball.spin*dt*2.0;
+      const spd=Math.sqrt(ball.vx*ball.vx+ball.vy*ball.vy);
+      if(spd>0.1){
+        const f=FRICTION*dt;
+        ball.vx-=(ball.vx/spd)*f*spd*0.01;
+        ball.vy-=(ball.vy/spd)*f*spd*0.01;
+      }
+      ball.x+=ball.vx*dt;ball.y+=ball.vy*dt;ball.rot+=ball.vy*dt*0.01;
+
+      if(ball.x<BALL_R||ball.x>LANE_W-BALL_R){
+        ball.vx*=0.5;
+        ball.x=Math.max(BALL_R,Math.min(LANE_W-BALL_R,ball.x));
+        if(!ball.guttered){ball.guttered=true;setTaunt("GUTTER!");showElfTaunt();}
+      }
+
+      if(ball.y>=LANE_L-40){
+        for(let i=0;i<pins.length;i++){
+          const p=pins[i];
+          if(!p.standing)continue;
+          const dx=p.x-ball.x,dy=p.y-ball.y;
+          const dist=Math.sqrt(dx*dx+dy*dy);
+          if(dist<BALL_R+PIN_R+2){
+            const impact=Math.sqrt(ball.vx*ball.vx+ball.vy*ball.vy)*0.15;
+            const ang=Math.atan2(dy,dx);
+            p.vx=Math.cos(ang)*impact;p.vy=Math.sin(ang)*impact;
+            ball.vx*=0.85;ball.vy*=0.85;
+            p.fallen=true;p.standing=false;
+            // Chain
+            for(let j=0;j<pins.length;j++){
+              if(j===i||!pins[j].standing)continue;
+              const cdx=pins[j].x-p.x,cdy=pins[j].y-p.y;
+              const cd=Math.sqrt(cdx*cdx+cdy*cdy);
+              if(cd<PIN_R*2.5){
+                const ci=Math.sqrt(p.vx*p.vx+p.vy*p.vy)*0.4;
+                if(ci>0.5){
+                  const ca=Math.atan2(cdy,cdx);
+                  pins[j].vx=Math.cos(ca)*ci;pins[j].vy=Math.sin(ca)*ci;
+                  pins[j].fallen=true;pins[j].standing=false;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      if(ball.y>LANE_L+10){ball.active=false;throwPhase=4;}
+    }
+
+    for(const p of pins){
+      if(p.fallen&&(Math.abs(p.vx)>0.1||Math.abs(p.vy)>0.1)){
+        p.x+=p.vx*dt;p.y+=p.vy*dt;p.angle+=dt*5;
+        p.vx*=0.85;p.vy*=0.85;
+      }
+    }
+
+    if(throwPhase>=2){
+      const ballMoving=ball.active&&(Math.abs(ball.vx)>0.5||Math.abs(ball.vy)>0.5);
+      const pinsMoving=pins.some(p=>p.fallen&&(Math.abs(p.vx)>0.5||Math.abs(p.vy)>0.5));
+      if(!ballMoving&&!pinsMoving&&throwTimer>0.5)finishRoll();
+    }
+  }
+
+  if(tauntTimer>0){tauntTimer-=dt;if(tauntTimer<=0)tauntText="";}
+  if(elfTauntTimer>0){elfTauntTimer-=dt;if(elfTauntTimer<=0)elfTauntText="";}
+}
+
+function finishRoll(){
+  throwing=false;throwPhase=0;
+  const fallen=pins.filter(p=>p.fallen).length;
+
+  if(roll===0){
+    firstRollFallen=fallen;
+    if(fallen===10){
+      setTaunt("STRIKE!");
+      score+=10;
+      roll=1;rackPins();frame++;resetBall();
+      if(frame>10)endGame();
+    }else{
+      score+=fallen;
+      roll=1;
+      ball.x=LANE_W/2;ball.y=0;ball.active=false;ball.guttered=false;
+      showElfTaunt();
+    }
+  }else{
+    if(firstRollFallen+fallen>=10)setTaunt("SPARE!");
+    roll=0;rackPins();frame++;resetBall();
+    if(frame>10)endGame();
+  }
+}
+
+function resetBall(){
+  ball={x:LANE_W/2,y:60,vx:0,vy:0,spin:0,active:false,rot:0,guttered:false};
+}
+
+function setTaunt(t){tauntText=t;tauntTimer=2;}
+function showElfTaunt(){
+  elfTauntText=ELF_TAUNTS[Math.floor(Math.random()*ELF_TAUNTS.length)];
+  elfTauntTimer=3;
+}
+
+function endGame(){
+  gameOver=true;
+  $("finalScore").textContent=score;
+  $("rankText").textContent=rankFor(score);
+  $("gameover").classList.add("show");
+}
+function rankFor(s){
+  if(s>=200)return"🏆 PERFECT GAME ENERGY";
+  if(s>=150)return"⭐ ELF ALL-STAR";
+  if(s>=100)return"🎳 SOLID BOWLER";
+  if(s>=50)return"🎄 KEEP PRACTICING";
+  return"😅 THE ELVES WON THIS ONE";
+}
+
+// --- Game loop ---
+let lastTime=0;
+function gameLoop(time){
+  const dt=Math.min((time-lastTime)/1000,0.1);
+  lastTime=time;
+  tick(dt);render();
+  $("pinsVal").textContent=pins.filter(p=>p.standing).length;
+  $("scoreVal").textContent=score;
+  $("frameVal").textContent=Math.min(frame,10);
+  const el=$("taunt");
+  if(tauntText){el.textContent=tauntText;el.classList.add("show");}
+  else el.classList.remove("show");
+  const et=$("elfTaunt");
+  if(elfTauntText){et.textContent=elfTauntText;et.classList.add("show");}
+  else et.classList.remove("show");
+  requestAnimationFrame(gameLoop);
+}
+
+// --- Controls ---
+function doThrow(){
+  if(throwing||gameOver)return;
+  // Use the CURRENT aim marker position and power
+  ball.vx=aimPos*3.0;
+  ball.vy=power*0.8*400; // power 0-1 → velocity 0-320 (reaches pins in ~2s)
+  ball.spin=aimPos*0.5; // slight curve in aim direction
+  ball.active=true;ball.guttered=false;
+  throwing=true;throwPhase=1;throwTimer=0;
+  if(navigator.vibrate)navigator.vibrate(50);
+}
+
+$("throwBtn").addEventListener("click",doThrow);
+
+// Click/tap the aim bar to stop the marker
+$("aimBar").addEventListener("click",()=>{
+  // The marker is already sweeping; clicking throws with current position
+  doThrow();
+});
+
+// Keyboard
+document.addEventListener("keydown",e=>{
+  if(!started||gameOver)return;
+  if(e.key===" "){e.preventDefault();doThrow();}
+  if(e.key==="ArrowLeft"){aimPos=Math.max(-1,aimPos-0.1);}
+  if(e.key==="ArrowRight"){aimPos=Math.min(1,aimPos+0.1);}
+  if(e.key==="ArrowUp"){power=Math.min(1,power+0.1);}
+  if(e.key==="ArrowDown"){power=Math.max(0.2,power-0.1);}
+});
+
+// Touch: tap canvas to throw
+cv.addEventListener("touchend",e=>{
+  if(!throwing&&!gameOver)doThrow();
+});
+
+$("againBtn").addEventListener("click",()=>{
+  gameOver=false;frame=1;roll=0;score=0;firstRollFallen=0;
+  rackPins();resetBall();
+  $("gameover").classList.remove("show");
+});
+
+// --- Boot ---
+$("title").addEventListener("click",()=>{
+  $("title").style.display="none";
+  started=true;resize();
+  requestAnimationFrame(gameLoop);
+});
+if(/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){
+  $("title").style.display="none";started=true;
+  window.addEventListener("load",()=>{resize();requestAnimationFrame(gameLoop);});
+}
+</script>
+</body>
+</html>
