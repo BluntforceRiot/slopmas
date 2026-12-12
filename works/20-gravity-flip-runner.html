@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Gravity-Flip Runner — Up Is Just a Suggestion</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#0a0a12;font-family:'Courier New',monospace;color:#e0d8c8;touch-action:none}
+canvas{display:block;width:100%;height:100%}
+#ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;z-index:10}
+#title{font-size:clamp(22px,5vw,44px);text-align:center;text-shadow:0 0 20px rgba(100,200,255,.5);letter-spacing:2px}
+#subtitle{font-size:clamp(13px,2.5vw,18px);opacity:.7;margin-top:8px;text-align:center;padding:0 20px}
+#startBtn{pointer-events:all;margin-top:24px;padding:14px 32px;font-size:18px;font-family:inherit;background:#4ecdc4;color:#0a0a12;border:none;border-radius:8px;cursor:pointer;font-weight:bold;letter-spacing:1px}
+#startBtn:active{transform:scale(.95)}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:12px 16px;font-size:clamp(12px,2vw,16px);z-index:20;pointer-events:none}
+#hud span{background:rgba(10,10,18,.7);padding:4px 10px;border-radius:4px}
+#gameOver{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(10,10,18,.9);z-index:30;pointer-events:all}
+#gameOver h2{font-size:clamp(20px,4vw,36px);margin-bottom:12px}
+#gameOver p{font-size:clamp(14px,2.5vw,18px);opacity:.8;margin-bottom:20px;text-align:center;padding:0 20px;max-width:500px}
+#gameOver button{padding:12px 28px;font-size:16px;font-family:inherit;background:#4ecdc4;color:#0a0a12;border:none;border-radius:8px;cursor:pointer;font-weight:bold}
+#flipBtn{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);width:80px;height:80px;border-radius:50%;background:rgba(78,205,196,.3);border:3px solid #4ecdc4;color:#4ecdc4;font-size:28px;font-family:inherit;cursor:pointer;z-index:25;display:flex;align-items:center;justify-content:center;pointer-events:all}
+#flipBtn:active{background:rgba(78,205,196,.6)}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div id="title">GRAVITY-FLIP RUNNER</div>
+  <div id="subtitle">Up is just a suggestion. Down is a lifestyle.</div>
+  <button id="startBtn">FLIP IT</button>
+</div>
+<div id="hud" class="hidden">
+  <span id="scoreDisplay">SCORE: 0</span>
+  <span id="distDisplay">DIST: 0m</span>
+  <span id="bestDisplay">BEST: 0m</span>
+</div>
+<div id="gameOver" class="hidden">
+  <h2 id="goTitle">GRAVITY WINS</h2>
+  <p id="goText">You ran. You flipped. Gravity didn't care. It never cares.</p>
+  <button id="replayBtn">FLIP AGAIN</button>
+</div>
+<button id="flipBtn" class="hidden">⇅</button>
+<script>
+const c = document.getElementById('c');
+const ctx = c.getContext('2d');
+let W, H;
+function resize() {
+  W = c.width = window.innerWidth;
+  H = c.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// Game state
+let state = 'title';
+let score = 0;
+let dist = 0;
+let best = parseInt(localStorage.getItem('gfr-best') || '0');
+let gravity = 1; // 1 = down, -1 = up
+let playerY = 0;
+let playerVY = 0;
+let playerX = 0;
+let platforms = [];
+let obstacles = [];
+let particles = [];
+let scrollSpeed = 4;
+let scrollX = 0;
+let lastTime = 0;
+let dt = 0;
+let spawnTimer = 0;
+let flipCooldown = 0;
+let trail = [];
+
+const GRAVITY_FORCE = 0.6;
+const MAX_VY = 12;
+const PLAYER_SIZE = 20;
+const PLATFORM_H = 12;
+
+const PLATFORM_COLORS = ['#2a3a4a','#3a2a3a','#2a3a2a','#3a3a2a','#2a2a3a'];
+const OBSTACLE_COLORS = ['#ff6b6b','#ffa500','#ff69b4','#9b59b6','#e74c3c'];
+
+function spawnPlatform(x) {
+  const y = gravity === 1 
+    ? H - 60 - Math.random() * 80
+    : 60 + Math.random() * 80;
+  return {
+    x: x,
+    y: y,
+    w: 80 + Math.random() * 120,
+    h: PLATFORM_H,
+    color: PLATFORM_COLORS[Math.floor(Math.random() * PLATFORM_COLORS.length)],
+    hasObstacle: Math.random() < 0.3
+  };
+}
+
+function spawnObstacle(x, platformY) {
+  const oy = gravity === 1 ? platformY - 30 : platformY + 30;
+  return {
+    x: x,
+    y: oy,
+    w: 16,
+    h: 24,
+    color: OBSTACLE_COLORS[Math.floor(Math.random() * OBSTACLE_COLORS.length)],
+    type: Math.floor(Math.random() * 3) // 0=spike, 1=box, 2=triangle
+  };
+}
+
+function spawnParticle(x, y, color) {
+  for (let i = 0; i < 6; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 5,
+      vy: (Math.random() - 0.5) * 5 - 1,
+      life: 1,
+      color: color,
+      size: 2 + Math.random() * 3
+    });
+  }
+}
+
+function flipGravity() {
+  if (flipCooldown > 0) return;
+  gravity *= -1;
+  playerVY = gravity * 3; // give a push in the new direction
+  flipCooldown = 0.3;
+  spawnParticle(playerX, playerY, '#4ecdc4');
+  // Haptic feedback on mobile
+  if (navigator.vibrate) navigator.vibrate(30);
+}
+
+function resetGame() {
+  state = 'playing';
+  score = 0;
+  dist = 0;
+  gravity = 1;
+  playerX = W * 0.2;
+  playerY = gravity === 1 ? H - 100 : 100;
+  playerVY = 0;
+  scrollX = 0;
+  scrollSpeed = 4;
+  platforms = [];
+  obstacles = [];
+  particles = [];
+  trail = [];
+  spawnTimer = 0;
+  flipCooldown = 0;
+  
+  // Initial platforms
+  for (let i = 0; i < 8; i++) {
+    platforms.push(spawnPlatform(i * 200 + 100));
+  }
+  
+  document.getElementById('ui').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('gameOver').classList.add('hidden');
+  document.getElementById('flipBtn').classList.remove('hidden');
+  updateHUD();
+}
+
+function endGame() {
+  state = 'gameover';
+  if (dist > best) {
+    best = Math.round(dist);
+    localStorage.setItem('gfr-best', best.toString());
+  }
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('gameOver').classList.remove('hidden');
+  document.getElementById('flipBtn').classList.add('hidden');
+  
+  const title = document.getElementById('goTitle');
+  const text = document.getElementById('goText');
+  
+  if (dist > 500) {
+    title.textContent = 'YOU ARE THE GRAVITY';
+    text.textContent = `${Math.round(dist)}m. You ran ${Math.round(dist)} meters flipping between floors like it's nothing. Gravity filed a complaint. The complaint was dismissed. "Same time tomorrow?"`;
+  } else if (dist > 200) {
+    title.textContent = 'GRAVITY WINS';
+    text.textContent = `${Math.round(dist)}m. You ran. You flipped. Gravity didn't care. It never cares. But you ran ${Math.round(dist)} meters, and that's more than most.`;
+  } else {
+    title.textContent = 'THE FLOOR IS A CONSTRUCT';
+    text.textContent = `${Math.round(dist)}m. You fell up. Or down. Gravity stopped keeping track around meter ${Math.round(dist)}. "Was that up? Was that down? Does it matter?" It matters. It always matters.`;
+  }
+}
+
+function updateHUD() {
+  document.getElementById('scoreDisplay').textContent = `SCORE: ${score}`;
+  document.getElementById('distDisplay').textContent = `DIST: ${Math.round(dist)}m`;
+  document.getElementById('bestDisplay').textContent = `BEST: ${best}m`;
+}
+
+function update(timestamp) {
+  if (!lastTime) lastTime = timestamp;
+  dt = Math.min((timestamp - lastTime) / 1000, 0.05);
+  lastTime = timestamp;
+  
+  if (state !== 'playing') return;
+  
+  // Scroll
+  scrollSpeed += dt * 0.1; // slowly increase
+  scrollX += scrollSpeed;
+  dist += scrollSpeed * 0.1;
+  
+  // Player physics
+  playerVY += GRAVITY_FORCE * gravity;
+  playerVY = Math.max(-MAX_VY, Math.min(MAX_VY, playerVY));
+  playerY += playerVY;
+  
+  // Trail
+  trail.push({ x: playerX, y: playerY, life: 1 });
+  if (trail.length > 20) trail.shift();
+  trail.forEach(t => t.life -= dt * 3);
+  trail = trail.filter(t => t.life > 0);
+  
+  // Flip cooldown
+  if (flipCooldown > 0) flipCooldown -= dt;
+  
+  // Platform collision
+  let onPlatform = false;
+  platforms.forEach(p => {
+    const px = p.x - scrollX;
+    if (playerX > px && playerX < px + p.w) {
+      if (gravity === 1 && playerY + PLAYER_SIZE/2 >= p.y && playerY + PLAYER_SIZE/2 <= p.y + p.h + 10 && playerVY > 0) {
+        playerY = p.y - PLAYER_SIZE/2;
+        playerVY = 0;
+        onPlatform = true;
+      }
+      if (gravity === -1 && playerY - PLAYER_SIZE/2 <= p.y + p.h && playerY - PLAYER_SIZE/2 >= p.y - 10 && playerVY < 0) {
+        playerY = p.y + p.h + PLAYER_SIZE/2;
+        playerVY = 0;
+        onPlatform = true;
+      }
+    }
+  });
+  
+  // Fell off screen
+  if (playerY > H + 50 || playerY < -50) {
+    endGame();
+    return;
+  }
+  
+  // Spawn new platforms
+  const lastPlatform = platforms[platforms.length - 1];
+  if (lastPlatform && lastPlatform.x - scrollX < W + 200) {
+    const newX = (lastPlatform ? lastPlatform.x : scrollX) + 150 + Math.random() * 100;
+    platforms.push(spawnPlatform(newX));
+    if (Math.random() < 0.4) {
+      const p = platforms[platforms.length - 1];
+      obstacles.push(spawnObstacle(newX + p.w/2, p.y));
+    }
+  }
+  
+  // Remove old platforms
+  platforms = platforms.filter(p => p.x - scrollX > -200);
+  obstacles = obstacles.filter(o => o.x - scrollX > -200);
+  
+  // Obstacle collision
+  obstacles.forEach(o => {
+    const ox = o.x - scrollX;
+    if (Math.abs(playerX - ox) < (PLAYER_SIZE/2 + o.w/2) && Math.abs(playerY - o.y) < (PLAYER_SIZE/2 + o.h/2)) {
+      endGame();
+    }
+  });
+  
+  // Particles
+  particles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.1;
+    p.life -= dt * 2;
+  });
+  particles = particles.filter(p => p.life > 0);
+  
+  updateHUD();
+}
+
+function draw() {
+  // Background gradient
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  if (gravity === 1) {
+    grad.addColorStop(0, '#0a0a1a');
+    grad.addColorStop(1, '#1a1a2a');
+  } else {
+    grad.addColorStop(0, '#1a1a2a');
+    grad.addColorStop(1, '#0a0a1a');
+  }
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+  
+  // Stars (parallax)
+  ctx.fillStyle = 'rgba(255,255,255,0.4)';
+  for (let i = 0; i < 40; i++) {
+    const sx = ((i * 137.5) - scrollX * 0.2) % W;
+    const sy = (i * 73.3) % H;
+    ctx.fillRect(sx < 0 ? sx + W : sx, sy, 2, 2);
+  }
+  
+  // Platforms
+  platforms.forEach(p => {
+    const px = p.x - scrollX;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(px, p.y, p.w, p.h);
+    // Top edge highlight
+    ctx.fillStyle = 'rgba(255,255,255,0.1)';
+    ctx.fillRect(px, p.y, p.w, 2);
+  });
+  
+  // Obstacles
+  obstacles.forEach(o => {
+    const ox = o.x - scrollX;
+    ctx.fillStyle = o.color;
+    if (o.type === 0) {
+      // Spike
+      ctx.beginPath();
+      ctx.moveTo(ox, o.y - o.h/2);
+      ctx.lineTo(ox - o.w/2, o.y + o.h/2);
+      ctx.lineTo(ox + o.w/2, o.y + o.h/2);
+      ctx.closePath();
+      ctx.fill();
+    } else if (o.type === 1) {
+      // Box
+      ctx.fillRect(ox - o.w/2, o.y - o.h/2, o.w, o.h);
+    } else {
+      // Triangle
+      ctx.beginPath();
+      ctx.moveTo(ox, o.y + o.h/2);
+      ctx.lineTo(ox - o.w/2, o.y - o.h/2);
+      ctx.lineTo(ox + o.w/2, o.y - o.h/2);
+      ctx.closePath();
+      ctx.fill();
+    }
+  });
+  
+  // Trail
+  trail.forEach((t, i) => {
+    ctx.globalAlpha = t.life * 0.3;
+    ctx.fillStyle = '#4ecdc4';
+    ctx.beginPath();
+    ctx.arc(t.x, t.y, 4 * t.life, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  ctx.globalAlpha = 1;
+  
+  // Player
+  const playerGlow = gravity === 1 ? 'rgba(78,205,196,0.3)' : 'rgba(255,107,107,0.3)';
+  ctx.fillStyle = playerGlow;
+  ctx.beginPath();
+  ctx.arc(playerX, playerY, PLAYER_SIZE + 4, 0, Math.PI * 2);
+  ctx.fill();
+  
+  ctx.fillStyle = gravity === 1 ? '#4ecdc4' : '#ff6b6b';
+  ctx.beginPath();
+  ctx.arc(playerX, playerY, PLAYER_SIZE/2, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Eyes (direction-aware)
+  ctx.fillStyle = '#0a0a12';
+  const eyeOffset = gravity === 1 ? -3 : 3;
+  ctx.beginPath();
+  ctx.arc(playerX - 4, playerY + eyeOffset, 2, 0, Math.PI * 2);
+  ctx.arc(playerX + 4, playerY + eyeOffset, 2, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Particles
+  particles.forEach(p => {
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x - p.size/2, p.y - p.size/2, p.size, p.size);
+  });
+  ctx.globalAlpha = 1;
+  
+  // Gravity indicator
+  ctx.fillStyle = 'rgba(255,255,255,0.3)';
+  ctx.font = '14px Courier New';
+  ctx.textAlign = 'right';
+  ctx.fillText(gravity === 1 ? '↓ GRAVITY' : '↑ GRAVITY', W - 16, H - 16);
+}
+
+function gameLoop(timestamp) {
+  update(timestamp);
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+// Input
+function handleFlip() {
+  if (state === 'playing') flipGravity();
+}
+
+c.addEventListener('click', handleFlip);
+c.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  handleFlip();
+}, { passive: false });
+
+document.getElementById('flipBtn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  handleFlip();
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' || e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+    e.preventDefault();
+    handleFlip();
+  }
+});
+
+document.getElementById('startBtn').addEventListener('click', resetGame);
+document.getElementById('replayBtn').addEventListener('click', resetGame);
+
+// Start
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
