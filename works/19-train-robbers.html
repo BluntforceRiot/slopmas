@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>The TikTok Generation Train Robbers — $200M in Cargo</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;background:#0a0a12;font-family:'Courier New',monospace;color:#e0d8c8}
+canvas{display:block;width:100%;height:100%}
+#ui{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;z-index:10}
+#title{font-size:clamp(24px,5vw,48px);text-align:center;text-shadow:0 0 20px rgba(255,200,100,.5);letter-spacing:2px}
+#subtitle{font-size:clamp(14px,2.5vw,20px);opacity:.7;margin-top:8px;text-align:center;padding:0 20px}
+#startBtn{pointer-events:all;margin-top:24px;padding:14px 32px;font-size:18px;font-family:inherit;background:#c8a84b;color:#0a0a12;border:none;border-radius:8px;cursor:pointer;font-weight:bold;letter-spacing:1px}
+#startBtn:active{transform:scale(.95)}
+#hud{position:fixed;top:0;left:0;right:0;display:flex;justify-content:space-between;padding:12px 16px;font-size:clamp(12px,2vw,16px);z-index:20;pointer-events:none}
+#hud span{background:rgba(10,10,18,.7);padding:4px 10px;border-radius:4px}
+#gameOver{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(10,10,18,.9);z-index:30;pointer-events:all}
+#gameOver h2{font-size:clamp(20px,4vw,36px);margin-bottom:12px}
+#gameOver p{font-size:clamp(14px,2.5vw,18px);opacity:.8;margin-bottom:20px;text-align:center;padding:0 20px;max-width:500px}
+#gameOver button{padding:12px 28px;font-size:16px;font-family:inherit;background:#c8a84b;color:#0a0a12;border:none;border-radius:8px;cursor:pointer;font-weight:bold}
+.hidden{display:none!important}
+#touchZone{position:fixed;bottom:0;left:0;right:0;height:40%;z-index:15}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="ui">
+  <div id="title">THE TIKTOK GENERATION<br>TRAIN ROBBERS</div>
+  <div id="subtitle">$200M in cargo. One train. Zero life experience.</div>
+  <button id="startBtn">BOARD THE TRAIN</button>
+</div>
+<div id="hud" class="hidden">
+  <span id="scoreDisplay">SCORE: 0</span>
+  <span id="cargoDisplay">CARGO: $200M</span>
+  <span id="frameDisplay">FRAME: 1/10</span>
+</div>
+<div id="gameOver" class="hidden">
+  <h2 id="goTitle">THE ROBbery IS COMPLETE</h2>
+  <p id="goText">The TikTok generation robbed a train. They filmed it. The video got 2M views. The cargo? Gone. The comments? "Who's paying for this?"</p>
+  <button id="replayBtn">ROB AGAIN</button>
+</div>
+<div id="touchZone"></div>
+<script>
+const c = document.getElementById('c');
+const ctx = c.getContext('2d');
+let W, H;
+function resize() {
+  W = c.width = window.innerWidth;
+  H = c.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+// Game state
+let state = 'title'; // title | playing | gameover
+let score = 0;
+let cargo = 200;
+let frame = 1;
+let totalFrames = 10;
+let trainX = -300;
+let trainSpeed = 3;
+let robbers = [];
+let cargoBoxes = [];
+let particles = [];
+let shakeX = 0, shakeY = 0;
+let lastTime = 0;
+let dt = 0;
+let frameTimer = 0;
+const FRAME_DURATION = 8000; // 8 seconds per frame
+
+// Robber types
+const ROBBER_TYPES = [
+  { name: 'The Influencer', color: '#ff6b9d', wobble: 0.3, speed: 1.2, catchRate: 0.7 },
+  { name: 'The Cryptobro', color: '#4ecdc4', wobble: 0.5, speed: 0.8, catchRate: 0.5 },
+  { name: 'The Overthinker', color: '#a78bfa', wobble: 0.8, speed: 0.6, catchRate: 0.9 },
+  { name: 'The Main Character', color: '#f59e0b', wobble: 0.2, speed: 1.5, catchRate: 0.6 },
+  { name: 'The Lurker', color: '#6b7280', wobble: 0.1, speed: 0.4, catchRate: 1.0 }
+];
+
+// Train car positions
+const CAR_COUNT = 5;
+const CAR_WIDTH = 120;
+const CAR_GAP = 20;
+
+function spawnRobber() {
+  const type = ROBBER_TYPES[Math.floor(Math.random() * ROBBER_TYPES.length)];
+  return {
+    x: W * 0.3 + Math.random() * W * 0.4,
+    y: -60,
+    w: 30,
+    h: 40,
+    speed: type.speed * (1 + frame * 0.1),
+    wobble: type.wobble,
+    wobblePhase: Math.random() * Math.PI * 2,
+    type: type,
+    caught: false,
+    catchAnim: 0
+  };
+}
+
+function spawnCargoBox() {
+  return {
+    x: W * 0.2 + Math.random() * W * 0.6,
+    y: -40,
+    w: 24,
+    h: 24,
+    speed: 2 + Math.random() * 2,
+    value: [5, 10, 20, 50][Math.floor(Math.random() * 4)],
+    rotation: Math.random() * 0.5
+  };
+}
+
+function spawnParticle(x, y, color) {
+  for (let i = 0; i < 8; i++) {
+    particles.push({
+      x, y,
+      vx: (Math.random() - 0.5) * 6,
+      vy: (Math.random() - 0.5) * 6 - 2,
+      life: 1,
+      color: color,
+      size: 3 + Math.random() * 4
+    });
+  }
+}
+
+function drawTrain() {
+  const baseY = H * 0.65;
+  const carH = 80;
+  
+  // Locomotive
+  ctx.fillStyle = '#2a2a3a';
+  ctx.fillRect(trainX, baseY - carH, CAR_WIDTH + 40, carH);
+  ctx.fillStyle = '#c8a84b';
+  ctx.fillRect(trainX + 10, baseY - carH + 10, 30, 20); // window
+  ctx.fillStyle = '#1a1a2a';
+  ctx.fillRect(trainX + CAR_WIDTH + 20, baseY - carH - 20, 20, 20); // chimney
+  // Smoke
+  ctx.fillStyle = 'rgba(200,200,200,0.3)';
+  for (let i = 0; i < 3; i++) {
+    const smokeY = baseY - carH - 30 - i * 15 - Math.sin(Date.now() / 500 + i) * 5;
+    ctx.beginPath();
+    ctx.arc(trainX + CAR_WIDTH + 30, smokeY, 8 + i * 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  
+  // Cars
+  for (let i = 0; i < CAR_COUNT; i++) {
+    const cx = trainX + (CAR_WIDTH + 40 + CAR_GAP) * (i + 1);
+    ctx.fillStyle = i % 2 === 0 ? '#3a2a2a' : '#2a3a2a';
+    ctx.fillRect(cx, baseY - carH, CAR_WIDTH, carH);
+    // Windows
+    ctx.fillStyle = '#c8a84b';
+    ctx.fillRect(cx + 15, baseY - carH + 15, 20, 15);
+    ctx.fillRect(cx + 50, baseY - carH + 15, 20, 15);
+    ctx.fillRect(cx + 85, baseY - carH + 15, 20, 15);
+    // Wheels
+    ctx.fillStyle = '#1a1a1a';
+    ctx.beginPath();
+    ctx.arc(cx + 25, baseY + 5, 10, 0, Math.PI * 2);
+    ctx.arc(cx + 60, baseY + 5, 10, 0, Math.PI * 2);
+    ctx.arc(cx + 95, baseY + 5, 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  
+  // Rails
+  ctx.strokeStyle = '#4a4a5a';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(0, baseY + 15);
+  ctx.lineTo(W, baseY + 15);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0, baseY + 25);
+  ctx.lineTo(W, baseY + 25);
+  ctx.stroke();
+  
+  // Ties
+  ctx.fillStyle = '#3a3a4a';
+  for (let x = 0; x < W; x += 30) {
+    ctx.fillRect(x, baseY + 12, 20, 16);
+  }
+}
+
+function drawRobber(r) {
+  ctx.save();
+  ctx.translate(r.x, r.y);
+  const wobble = Math.sin(r.wobblePhase) * r.wobble * 10;
+  ctx.rotate(wobble * 0.05);
+  
+  // Body
+  ctx.fillStyle = r.type.color;
+  ctx.fillRect(-r.w/2, -r.h/2, r.w, r.h);
+  
+  // Head
+  ctx.fillStyle = '#e0d8c8';
+  ctx.beginPath();
+  ctx.arc(0, -r.h/2 - 8, 12, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Phone (they're all filming)
+  ctx.fillStyle = '#1a1a2a';
+  ctx.fillRect(8, -r.h/2 + 5, 8, 14);
+  ctx.fillStyle = '#4a9eff';
+  ctx.fillRect(9, -r.h/2 + 6, 6, 12);
+  
+  // Mask (bandana)
+  ctx.fillStyle = r.type.color;
+  ctx.fillRect(-10, -r.h/2 - 4, 20, 6);
+  
+  if (r.caught) {
+    ctx.globalAlpha = 1 - r.catchAnim;
+    ctx.translate(0, -r.catchAnim * 30);
+  }
+  
+  ctx.restore();
+}
+
+function drawCargoBox(box) {
+  ctx.save();
+  ctx.translate(box.x, box.y);
+  ctx.rotate(box.rotation);
+  ctx.fillStyle = '#8b6914';
+  ctx.fillRect(-box.w/2, -box.h/2, box.w, box.h);
+  ctx.strokeStyle = '#c8a84b';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(-box.w/2, -box.h/2, box.w, box.h);
+  // Dollar sign
+  ctx.fillStyle = '#c8a84b';
+  ctx.font = '14px Courier New';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('$', 0, 0);
+  ctx.restore();
+}
+
+function drawParticles() {
+  particles.forEach(p => {
+    ctx.globalAlpha = p.life;
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x - p.size/2, p.y - p.size/2, p.size, p.size);
+  });
+  ctx.globalAlpha = 1;
+}
+
+function drawBackground() {
+  // Night sky
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+  grad.addColorStop(0, '#0a0a1a');
+  grad.addColorStop(0.6, '#1a1a2a');
+  grad.addColorStop(1, '#2a2a3a');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+  
+  // Stars
+  ctx.fillStyle = 'rgba(255,255,255,0.5)';
+  for (let i = 0; i < 50; i++) {
+    const sx = (i * 137.5) % W;
+    const sy = (i * 73.3) % (H * 0.4);
+    ctx.fillRect(sx, sy, 2, 2);
+  }
+  
+  // Moon
+  ctx.fillStyle = '#e0d8c8';
+  ctx.beginPath();
+  ctx.arc(W * 0.85, H * 0.12, 30, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#0a0a1a';
+  ctx.beginPath();
+  ctx.arc(W * 0.87, H * 0.11, 28, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Distant buildings
+  ctx.fillStyle = '#1a1a2a';
+  for (let i = 0; i < 8; i++) {
+    const bx = i * W / 8;
+    const bh = 60 + Math.sin(i * 2.3) * 40;
+    ctx.fillRect(bx, H * 0.55 - bh, W / 10, bh);
+  }
+}
+
+function drawFrameProgress() {
+  const progress = frameTimer / FRAME_DURATION;
+  const barW = W * 0.3;
+  const barH = 6;
+  const barX = (W - barW) / 2;
+  const barY = H - 30;
+  
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  ctx.fillRect(barX, barY, barW, barH);
+  ctx.fillStyle = '#c8a84b';
+  ctx.fillRect(barX, barY, barW * progress, barH);
+}
+
+function update(timestamp) {
+  if (!lastTime) lastTime = timestamp;
+  dt = (timestamp - lastTime) / 1000;
+  lastTime = timestamp;
+  
+  if (state !== 'playing') return;
+  
+  // Frame timer
+  frameTimer += dt * 1000;
+  if (frameTimer >= FRAME_DURATION) {
+    frameTimer = 0;
+    frame++;
+    if (frame > totalFrames) {
+      endGame();
+      return;
+    }
+    trainSpeed += 0.5;
+  }
+  
+  // Train movement
+  trainX += trainSpeed;
+  if (trainX > W + 200) trainX = -400;
+  
+  // Spawn robbers
+  if (Math.random() < 0.02 * (1 + frame * 0.2)) {
+    robbers.push(spawnRobber());
+  }
+  
+  // Spawn cargo
+  if (Math.random() < 0.015 * (1 + frame * 0.15)) {
+    cargoBoxes.push(spawnCargoBox());
+  }
+  
+  // Update robbers
+  robbers.forEach(r => {
+    r.y += r.speed;
+    r.wobblePhase += 0.1;
+    if (r.caught) r.catchAnim += dt * 3;
+  });
+  robbers = robbers.filter(r => r.y < H + 60 && r.catchAnim < 1);
+  
+  // Update cargo
+  cargoBoxes.forEach(box => {
+    box.y += box.speed;
+    box.rotation += 0.02;
+  });
+  cargoBoxes = cargoBoxes.filter(box => box.y < H + 40);
+  
+  // Update particles
+  particles.forEach(p => {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.vy += 0.15;
+    p.life -= dt * 2;
+  });
+  particles = particles.filter(p => p.life > 0);
+  
+  // Shake decay
+  shakeX *= 0.9;
+  shakeY *= 0.9;
+}
+
+function draw() {
+  ctx.save();
+  ctx.translate(shakeX, shakeY);
+  
+  drawBackground();
+  drawTrain();
+  
+  robbers.forEach(r => drawRobber(r));
+  cargoBoxes.forEach(box => drawCargoBox(box));
+  drawParticles();
+  
+  if (state === 'playing') {
+    drawFrameProgress();
+  }
+  
+  ctx.restore();
+}
+
+function gameLoop(timestamp) {
+  update(timestamp);
+  draw();
+  requestAnimationFrame(gameLoop);
+}
+
+function startGame() {
+  state = 'playing';
+  score = 0;
+  cargo = 200;
+  frame = 1;
+  frameTimer = 0;
+  trainX = -300;
+  trainSpeed = 3;
+  robbers = [];
+  cargoBoxes = [];
+  particles = [];
+  document.getElementById('ui').classList.add('hidden');
+  document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('gameOver').classList.add('hidden');
+  updateHUD();
+}
+
+function endGame() {
+  state = 'gameover';
+  document.getElementById('hud').classList.add('hidden');
+  document.getElementById('gameOver').classList.remove('hidden');
+  
+  const title = document.getElementById('goTitle');
+  const text = document.getElementById('goText');
+  
+  if (score >= 500) {
+    title.textContent = 'THE ROBbery IS COMPLETE';
+    text.textContent = `$${cargo}M in cargo. ${score} points. The TikTok generation robbed a train, filmed it, and the video got 2M views. The comments section? "Who's paying for this?" Nobody. That's the generation.`;
+  } else if (score >= 200) {
+    title.textContent = 'A DECENT HEIST';
+    text.textContent = `$${cargo}M in cargo. ${score} points. Not bad for a generation that can't find Narnia. The train made it to the next station. The robbers made it to the next TikTok.`;
+  } else {
+    title.textContent = 'THE ROBbery IS... COMPROMISED';
+    text.textContent = `$${cargo}M in cargo. ${score} points. The train robbers got distracted by a dog video mid-heist. The cargo is fine. The plan is not. "We'll figure it out," they said. They didn't.`;
+  }
+}
+
+function updateHUD() {
+  document.getElementById('scoreDisplay').textContent = `SCORE: ${score}`;
+  document.getElementById('cargoDisplay').textContent = `CARGO: $${cargo}M`;
+  document.getElementById('frameDisplay').textContent = `FRAME: ${frame}/${totalFrames}`;
+}
+
+// Input handling
+function handleTap(x, y) {
+  if (state !== 'playing') return;
+  
+  // Check robbers
+  for (let i = robbers.length - 1; i >= 0; i--) {
+    const r = robbers[i];
+    if (Math.abs(x - r.x) < r.w && Math.abs(y - r.y) < r.h) {
+      r.caught = true;
+      score += Math.round(10 * r.type.catchRate);
+      cargo -= 1;
+      spawnParticle(r.x, r.y, r.type.color);
+      shakeX = (Math.random() - 0.5) * 4;
+      shakeY = (Math.random() - 0.5) * 4;
+      updateHUD();
+      return;
+    }
+  }
+  
+  // Check cargo boxes
+  for (let i = cargoBoxes.length - 1; i >= 0; i--) {
+    const box = cargoBoxes[i];
+    if (Math.abs(x - box.x) < box.w && Math.abs(y - box.y) < box.h) {
+      score += box.value;
+      cargo += Math.round(box.value / 10);
+      spawnParticle(box.x, box.y, '#c8a84b');
+      cargoBoxes.splice(i, 1);
+      updateHUD();
+      return;
+    }
+  }
+}
+
+c.addEventListener('click', (e) => {
+  const rect = c.getBoundingClientRect();
+  handleTap(e.clientX - rect.left, e.clientY - rect.top);
+});
+
+c.addEventListener('touchstart', (e) => {
+  e.preventDefault();
+  const rect = c.getBoundingClientRect();
+  const touch = e.touches[0];
+  handleTap(touch.clientX - rect.left, touch.clientY - rect.top);
+}, { passive: false });
+
+document.getElementById('startBtn').addEventListener('click', startGame);
+document.getElementById('replayBtn').addEventListener('click', startGame);
+
+// Start
+requestAnimationFrame(gameLoop);
+</script>
+</body>
+</html>
