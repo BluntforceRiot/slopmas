@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Name Forge — Slopmas Entry 28</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: linear-gradient(135deg, #1a0a2e 0%, #0f1a2e 100%);
+  color: #e8e8e8;
+  font-family: 'Courier New', monospace;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+#app {
+  max-width: 600px;
+  width: 100%;
+  background: rgba(15,15,25,0.9);
+  border: 2px solid #3a3a5a;
+  border-radius: 16px;
+  padding: 30px;
+  box-shadow: 0 0 40px rgba(100,100,200,0.2);
+}
+h1 {
+  text-align: center;
+  color: #ffd700;
+  font-size: 32px;
+  margin-bottom: 8px;
+  text-shadow: 0 0 20px rgba(255,215,0,0.5);
+}
+.subtitle {
+  text-align: center;
+  color: #888;
+  font-size: 14px;
+  margin-bottom: 30px;
+}
+#forge {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.input-group label {
+  color: #aaa;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+.input-row {
+  display: flex;
+  gap: 10px;
+}
+.input-row input, .input-row select {
+  flex: 1;
+  background: rgba(30,30,50,0.8);
+  border: 2px solid #3a3a5a;
+  color: #e8e8e8;
+  padding: 12px 16px;
+  font-family: inherit;
+  font-size: 16px;
+  border-radius: 8px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.input-row input:focus, .input-row select:focus { border-color: #5a5a8a; }
+.input-row input::placeholder { color: #555; }
+#forgeBtn {
+  background: linear-gradient(135deg, #ffd700 0%, #ffed4a 100%);
+  border: none;
+  color: #1a0a2e;
+  padding: 16px 32px;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: bold;
+  cursor: pointer;
+  border-radius: 10px;
+  transition: all 0.2s;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+}
+#forgeBtn:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(255,215,0,0.4); }
+#forgeBtn:active { transform: translateY(0); }
+#result {
+  margin-top: 30px;
+  padding: 25px;
+  background: rgba(30,30,50,0.6);
+  border: 2px solid #3a3a5a;
+  border-radius: 12px;
+  text-align: center;
+  display: none;
+}
+#resultName {
+  font-size: 28px;
+  color: #ffd700;
+  margin-bottom: 10px;
+  text-shadow: 0 0 15px rgba(255,215,0,0.5);
+  animation: glow 2s ease-in-out infinite;
+}
+#resultLore {
+  font-size: 14px;
+  color: #aaa;
+  line-height: 1.6;
+  font-style: italic;
+}
+@keyframes glow {
+  0%, 100% { text-shadow: 0 0 15px rgba(255,215,0,0.5); }
+  50% { text-shadow: 0 0 25px rgba(255,215,0,0.8), 0 0 35px rgba(255,215,0,0.4); }
+}
+#history {
+  margin-top: 25px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+.history-tag {
+  background: rgba(255,215,0,0.15);
+  border: 1px solid rgba(255,215,0,0.3);
+  color: #ffd700;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.history-tag:hover { background: rgba(255,215,0,0.25); }
+#stats {
+  margin-top: 20px;
+  text-align: center;
+  font-size: 12px;
+  color: #666;
+}
+@media (max-width: 600px) {
+  #app { padding: 20px; }
+  h1 { font-size: 24px; }
+  .input-row { flex-direction: column; }
+  #resultName { font-size: 22px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <h1>NAME FORGE</h1>
+  <p class="subtitle">Strike the anvil. Receive a name. Question everything.</p>
+  
+  <div id="forge">
+    <div class="input-group">
+      <label>Character Type</label>
+      <div class="input-row">
+        <select id="charType">
+          <option value="hero">Hero</option>
+          <option value="villain">Villain</option>
+          <option value="sidekick">Sidekick</option>
+          <option value="pet">Pet</option>
+          <option value="vehicle">Vehicle</option>
+          <option value="christmas">Christmas Entity</option>
+        </select>
+        <select id="tone">
+          <option value="epic">Epic</option>
+          <option value="absurd">Absurd</option>
+          <option value="grim">Grim</option>
+          <option value="cozy">Cozy</option>
+          <option value="corporate">Corporate</option>
+        </select>
+      </div>
+    </div>
+    
+    <div class="input-group">
+      <label>Seed (optional — leave blank for random)</label>
+      <div class="input-row">
+        <input type="text" id="seed" placeholder="e.g. pudding, snow, GPU, figgy">
+      </div>
+    </div>
+    
+    <button id="forgeBtn">⚒ FORGE NAME ⚒</button>
+  </div>
+  
+  <div id="result">
+    <div id="resultName"></div>
+    <div id="resultLore"></div>
+  </div>
+  
+  <div id="history"></div>
+  <div id="stats"></div>
+</div>
+
+<script>
+const charType = document.getElementById('charType');
+const tone = document.getElementById('tone');
+const seed = document.getElementById('seed');
+const forgeBtn = document.getElementById('forgeBtn');
+const result = document.getElementById('result');
+const resultName = document.getElementById('resultName');
+const resultLore = document.getElementById('resultLore');
+const history = document.getElementById('history');
+const stats = document.getElementById('stats');
+
+let forgedNames = [];
+
+const prefixes = {
+  hero: ['Sir', 'Lady', 'Captain', 'The Great', 'Brave', 'Noble', 'Iron', 'Star', 'Light', 'Shadow'],
+  villain: ['Lord', 'Baron', 'The Dread', 'Count', 'Mister', 'Doctor', 'The Vile', 'Dark', 'Old', 'Wicked'],
+  sidekick: ['Tiny', 'Little', 'Side', 'Second', 'Backup', 'Junior', 'Assistant', 'Deputy', 'Shadow', 'Echo'],
+  pet: ['Fluffy', 'Sparky', 'Sir', 'Lady', 'Captain', 'Wiggles', 'Biscuit', 'Pickles', 'Waffles', 'Noodle'],
+  vehicle: ['The', 'HMS', 'USS', 'S.S.', 'The Good', 'The Swift', 'The Mighty', 'The Cursed', 'The Floating', 'The Invisible'],
+  christmas: ['Santa', 'Krampus', 'Yule', 'Frosty', 'Rudolph', 'Nutcracker', 'Gingerbread', 'Candy', 'Tinsel', 'Mistletoe']
+};
+
+const nameParts = {
+  hero: ['Valiant', 'Courage', 'Lightbringer', 'Shieldbearer', 'Truthseeker', 'Stormbreaker', 'Dawnchaser', 'Hopeborne', 'Fearless', 'Righteous'],
+  villain: ['Doom', 'Malice', 'Grim', 'Vex', 'Curse', 'Shadow', 'Bone', 'Ruin', 'Blight', 'Dread'],
+  sidekick: ['Side', 'Second', 'Backup', 'Shadow', 'Echo', 'Mirror', 'Ghost', 'Trace', 'Shade', 'Remnant'],
+  pet: ['Paws', 'Whiskers', 'Tail', 'Snout', 'Flop', 'Wag', 'Bark', 'Meow', 'Purr', 'Sniff'],
+  vehicle: ['Chariot', 'Sled', 'Skiff', 'Barque', 'Galleon', 'Cruiser', 'Freighter', 'Rocket', 'Sleigh', 'Wagon'],
+  christmas: ['Bell', 'Star', 'Gift', 'Carol', 'Sleigh', 'Snow', 'Icicle', 'Wreath', 'Candle', 'Ornament']
+};
+
+const suffixes = {
+  hero: ['the Bold', 'of the North', 'Undying', 'Eternal', 'the Pure', 'the Just', 'the Unbroken', 'of Dawn', 'the Bright', 'the Free'],
+  villain: ['the Damned', 'of the Abyss', 'Eternal', 'the Forgotten', 'of Shadows', 'the Hollow', 'the Lost', 'of Ruin', 'the Cursed', 'the Endless'],
+  sidekick: ['the Second', 'in Waiting', 'the Almost', 'the Backup', 'the Spare', 'the Next', 'the Substitute', 'the Reserve', 'the Shadow', 'the Echo'],
+  pet: ['the Beloved', 'of the House', 'the Good Boy', 'the Good Girl', 'the Snuggler', 'the Chewer', 'the Lapper', 'the Napper', 'the Watcher', 'the Friend'],
+  vehicle: ['of the Deep', 'of the Snow', 'of the Storm', 'of the Night', 'of the Dawn', 'of the Void', 'of Legend', 'of Rumor', 'of Hope', 'of Doom'],
+  christmas: ['of Christmas', 'of Winter', 'of the Season', 'of Yuletide', 'of the Solstice', 'of Evergreen', 'of the Hearth', 'of the Fire', 'of Snow', 'of Light']
+};
+
+const loreTemplates = {
+  epic: [
+    'Born under {sign} during the {event}, {name} was prophesied to {fate}. The prophecy was wrong, obviously. {name} did {actualFate} instead.',
+    'The ancients spoke of {name} in the same breath as {comparison}. Scholars argue whether this is honor or warning.',
+    '{name} once {feat} in a single night. The locals still call that night {eventName}. Nobody remembers what happened the next morning.',
+    'Legend says {name} {legendaryFeat}. Historians say {name} was probably just {mundaneExplanation}. Both are true.'
+  ],
+  absurd: [
+    '{name} was named after {object} because {reason}. The naming committee never explained themselves.',
+    '{name} has {number} {things}, each one {adjective} for reasons that {were/were} never questioned.',
+    'The name {name} means "{meaning}" in an old dialect. Everyone agreed it was close enough.',
+    '{name} was supposed to be named {otherName} but the ink ran out. {name} kept it.'
+  ],
+  grim: [
+    '{name} {tragicBackstory}. The village built a statue. The statue {statueDetail}.',
+    'They say {name} {cursedAction} on the {day} of {month}. The {day} is still {dayAdjective}.',
+    '{name} carries {object} everywhere. Nobody knows what {object} is for. {name} doesn\'t know either.',
+    'The last person who called {name} by their real name {whatHappened}. Nobody uses real names anymore.'
+  ],
+  cozy: [
+    '{name} {cozyActivity} by the fireplace every {timeframe}. The cat curls up. The fire crackles. Everything is fine.',
+    '{name} makes {food} that smells like {smell}. The neighbors file complaints. The complaints are filed with {sentiment}.',
+    '{name} {gentleAction} in the snow. The tracks lead to {destination}. The destination is {cozyDestination}.',
+    '{name} has a {number}-year streak of {achievement}. The streak continues. Nobody celebrates. It\'s just what {name} does.'
+  ],
+  corporate: [
+    '{name} was promoted to {title} after {achievement}. The promotion was {reaction}. The{reaction2} title came with a {perk}.',
+    '{name} {corporateAction} in {quarter}. The KPIs went up. The{KPIExplanation} went down. Management called it "synergy."',
+    '{name}\'s performance review said "{reviewQuote}". {name} framed it. {name} also {privateReaction}.',
+    '{name} {officeEvent} during the all-hands. The{officeEventExplanation} was logged in{logSystem}. The ticket is still open.'
+  ]
+};
+
+const signs = ['a shooting star', 'a comet', 'the northern lights', 'a full moon', 'a solar eclipse', 'a meteor shower', 'the polar star', 'a double rainbow', 'the aurora borealis', 'a falling star'];
+const events = ['the winter solstice', 'the longest night', 'the Christmas rush', 'the Q4 crunch', 'the holiday season', 'the yule log burning', 'the midnight mass', 'the gift wrap marathon', 'the cookie baking', 'the snow day'];
+const fates = ['save the village', 'find the legendary figgy pudding', 'defeat the snow golem', 'unite the reindeer factions', 'stop the Christmas rush', 'find the perfect parking spot', 'fix the sleigh', 'save Christmas', 'deliver the impossible gift', 'become CEO'];
+const actualFates = ['open a bakery', 'become a accountant', 'move to Florida', 'start a podcast', 'write a memoir', 'become a landlord', 'open a yoga studio', 'join the corporate ladder', 'become a full-time parent', 'retire early'];
+const comparisons = ['the legendary lumberjack', 'the ghost of Christmas Past', 'the Krampus himself', 'the Tree of Life', 'the Evergreen Bough', 'the Yule Goat', 'the Holly King', 'the Nutcracker Prince', 'the Gingerbread Architect', 'the Frost Titan'];
+const feats = ['delivered 10,000 gifts in one night', 'unwrapped the unopenable', 'fixed the broken sleigh with duct tape', 'fed every reindeer organic carrots', 'wrapped every gift with one hand', 'solved the parking problem', 'invented hot cocoa', 'taught the elves to unionize', 'found Nemo', 'reversed climate change with a single snowfall'];
+const eventNames = ['the Night of Gifts', 'the Great Delivery', 'the Miracle Monday', 'the Snow Day', 'the Longest Night', 'the Perfect Storm', 'the Silent Night', 'the Christmas Miracle', 'the Gift Wrap Emergency', 'the Reindeer Summit'];
+const legendaryFeats = ['once outran a snowstorm', 'carried a mountain of gifts on their back', 'turned snowflakes into diamonds', 'taught a blizzard to sit still', 'made icicles glow like stars', 'convinced a snowman to dance', 'folded space-time to beat traffic', 'made the sun rise in December', 'taught a penguin to fly', 'wrapped a hurricane in ribbon'];
+const mundaneExplanations = ['was really good with a map', 'had a really good playlist', 'knew a shortcut', 'was just really motivated', 'had excellent time management', 'was really nice to the reindeer', 'drank a lot of coffee', 'had really good snacks', 'was just lucky', 'had a really good attorney'];
+const objects = ['a compass', 'a lantern', 'a single mitten', 'a snow globe', 'a candy cane', 'a wrapped gift', 'a music box', 'a photograph', 'a key', 'a map'];
+const tragicBackstories = ['lost the entire toy factory to a paper cut', 'was framed by a snowman', 'accidentally deleted Christmas', 'was cursed by a jilted elf', 'sold their soul for a better parking spot', 'was turned into a nutcracker by a witch', 'got lost in their own garage', 'was replaced by a robot', 'forgot their own name', 'was eaten by a reindeer'];
+const statueDetails = ['faces away from the village', 'is missing a hand', 'has a look of existential dread', 'is covered in moss', 'holds a gift that\'s never opened', 'has the wrong face', 'is smaller than expected', 'has a bird nest on its head', 'is technically a tree', 'is just a rock'];
+const cursedActions = ['cursed the tinsel', 'broke the candy canes', 'cursed the mistletoe', 'broke the ornaments', 'cursed the stockings', 'broke the wreaths', 'cursed the bells', 'broke the lights', 'cursed the carols', 'broke the snow'];
+const days = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
+const months = ['December', 'January', 'Februa-year', 'March of Gifts', 'April Fools', 'Mayberry', 'June Bug', 'July Pop', 'August Wind', 'September Rain'];
+const dayAdjectives = ['cursed', 'remembered', 'spoken of', 'quiet', 'loud', 'strange', 'perfect', 'broken', 'fixed', 'strange'];
+const cozyActivities = ['sits', 'reads', 'knits', 'bakes', 'watches the fire', 'writes letters', 'sings carols', 'drinks cocoa', 'naps', 'stargazes'];
+const timeframes = ['evening', 'Saturday morning', 'Sunday afternoon', 'Christmas Eve', 'the longest night', 'every full moon', 'every snow day', 'every quiet night', 'every holiday', 'every midnight'];
+const foods = ['gingerbread', 'figgy pudding', 'hot chocolate', 'mulled wine', 'eggnog', 'mince pies', 'sugar cookies', 'peppermint bark', 'snozzberries', 'roast chestnuts'];
+const smells = ['home', 'childhood', 'the holidays', 'a grandmother\'s kitchen', 'a cabin in the woods', 'a Christmas morning', 'the first snow', 'a fireplace', 'candy canes', 'fresh bread'];
+const gentleActions = ['leaves', 'walks', 'travels', 'wanders', 'drifts', 'slides', 'glides', 'dances', 'skates', 'floats'];
+const destinations = ['the bakery', 'the library', 'the fire station', 'the reindeer stable', 'the North Pole', 'a cozy cabin', 'the town square', 'the ice rink', 'the tree lot', 'home'];
+const cozyDestinations = ['where the cookies are', 'where the fire is warm', 'where someone is waiting', 'where the cocoa is hot', 'where the blankets are soft', 'where the carols are playing', 'where the gifts are wrapped', 'where the snow falls slow', 'where the night is quiet', 'where it\'s always Christmas'];
+const achievements = ['perfect gift wrapping', 'zero gift returns', 'the perfect tree', 'the best cookies', 'the best parking job', 'the fastest delivery', 'the smoothest sleigh ride', 'the best party', 'the best everything', 'showing up'];
+const titles = ['Senior Vice of Joy', 'Chief Gift Officer', 'Director of Morale', 'VP of Snow Operations', 'Head of Reindeer Relations', 'Chief Cookie Officer', 'Sleigh Logistics Coordinator', 'Tinsel Quality Assurance', 'Ornament Inventory Manager', 'Carol Compliance Officer'];
+const reactions = ['impressive', 'unexpected', 'concerning', 'celebrated', 'noted', 'filed', 'archived', 'mentioned in passing', 'ignored', 'promoted'];
+const perks = ['parking spot', 'extra vacation', 'free cocoa', 'a corner office', 'a better sleigh', 'reindeer escort', 'priority gift wrap', 'a named ornament', 'a plaque', 'a coffee mug'];
+const corporateActions = ['optimized the gift wrap workflow', 'streamlined the cookie recipe', 'delegated the sleigh maintenance', 'automated the reindeer feeding', 'restructured the ornament inventory', 'outsourced the caroling', 'implemented agile gift delivery', 'rebranded the snow day', 'merged the toy departments', 'simplified the stocking stuffers'];
+const quarters = ['Q1', 'Q2', 'Q3', 'Q4', 'the holiday quarter', 'the fiscal year', 'the solstice quarter', 'the winter quarter', 'the gift quarter', 'the crunch'];
+const KPIExplanations = ['morale', 'headcount', 'budget', 'efficiency', 'synergy', 'leverage', 'bandwidth', 'deliverables', 'action items', 'low-hanging fruit'];
+const reviewQuotes = ['"exceeds expectations"', '"meets all criteria"', '"needs improvement"', '"outstanding"', '"see above"', '"promotable"', '"culture fit"', '"results-driven"', '"team player"', '"see performance plan"'];
+const privateReactions = ['framed it', 'laughed', 'cried', 'quit', 'took it as a compliment', 'filed it', 'ignored it', 'started a podcast about it', 'wrote a memoir', 'changed their name'];
+const officeEvents = ['microwaved fish', 'replied-all', 'presented a pie chart', 'accidentally joined the wrong call', 'fell asleep in the meeting', 'ordered 47 coffees', 'printed everything', 'used the conference room for nap time', 'brought donuts to a budget meeting', 'sang carols in the break room'];
+const officeEventExplanations = ['the', 'a', 'one', 'this', 'that', 'the entire', 'the whole', 'someone\'s', 'the', 'a'];
+const logSystems = ['Jira', 'Slack', 'email', 'the break room whiteboard', 'a sticky note', 'the parking log', 'the snack inventory', 'the coffee fund', 'the birthday calendar', 'the emergency cookie jar'];
+const meanings = ['"the one who brings"', '"the blessed wrapper"', '"the eternal gift"', '"the snow that stays"', '"the light in the dark"', '"the cozy one"', '"the warm hearth"', '"the perfect parking spot"', '"the one who remembers"', '"the always-ready"'];
+const things = ['tails', 'ears', 'paws', 'wishes', 'secrets', 'stories', 'gifts', 'cookies', 'candles', 'ornaments'];
+const adjectives = ['glowing', 'cursed', 'perfect', 'slightly off', 'too eager', 'never satisfied', 'always hungry', 'mysteriously warm', 'strangely cold', 'perfectly wrapped'];
+
+function seedRandom(str) {
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    const char = str.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash;
+  }
+  return Math.abs(hash);
+}
+
+function forgeName() {
+  const type = charType.value;
+  const toneVal = tone.value;
+  const seedVal = seed.value.trim().toLowerCase() || Math.random().toString(36).substring(7);
+  
+  const random = seedRandom(seedVal);
+  const p = prefixes[type];
+  const n = nameParts[type];
+  const s = suffixes[type];
+  
+  const prefix = p[random % p.length];
+  const name = n[(random >> 2) % n.length];
+  const suffix = s[(random >> 4) % s.length];
+  
+  const fullName = `${prefix} ${name} ${suffix}`;
+  
+  // Generate lore
+  const templates = loreTemplates[toneVal];
+  let lore = templates[random % templates.length];
+  
+  lore = lore
+    .replace('{sign}', signs[(random >> 6) % signs.length])
+    .replace('{event}', events[(random >> 8) % events.length])
+    .replace('{name}', fullName)
+    .replace('{fate}', fates[(random >> 10) % fates.length])
+    .replace('{actualFate}', actualFates[(random >> 12) % actualFates.length])
+    .replace('{comparison}', comparisons[(random >> 14) % comparisons.length])
+    .replace('{feat}', feats[(random >> 16) % feats.length])
+    .replace('{eventName}', eventNames[(random >> 18) % eventNames.length])
+    .replace('{legendaryFeat}', legendaryFeats[(random >> 20) % legendaryFeats.length])
+    .replace('{mundaneExplanation}', mundaneExplanations[(random >> 22) % mundaneExplanations.length])
+    .replace('{object}', objects[(random >> 24) % objects.length])
+    .replace('{tragicBackstory}', tragicBackstories[(random >> 26) % tragicBackstories.length])
+    .replace('{statueDetail}', statueDetails[(random >> 28) % statueDetails.length])
+    .replace('{cursedAction}', cursedActions[(random >> 30) % cursedActions.length])
+    .replace('{day}', days[(random >> 1) % days.length])
+    .replace('{month}', months[(random >> 3) % months.length])
+    .replace('{dayAdjective}', dayAdjectives[(random >> 5) % dayAdjectives.length])
+    .replace('{cozyActivity}', cozyActivities[(random >> 7) % cozyActivities.length])
+    .replace('{timeframe}', timeframes[(random >> 9) % timeframes.length])
+    .replace('{food}', foods[(random >> 11) % foods.length])
+    .replace('{smell}', smells[(random >> 13) % smells.length])
+    .replace('{gentleAction}', gentleActions[(random >> 15) % gentleActions.length])
+    .replace('{destination}', destinations[(random >> 17) % destinations.length])
+    .replace('{cozyDestination}', cozyDestinations[(random >> 19) % cozyDestinations.length])
+    .replace('{achievement}', achievements[(random >> 21) % achievements.length])
+    .replace('{title}', titles[(random >> 23) % titles.length])
+    .replace('{reaction}', reactions[(random >> 25) % reactions.length])
+    .replace('{reaction2}', reactions[(random >> 27) % reactions.length].toLowerCase())
+    .replace('{perk}', perks[(random >> 29) % perks.length])
+    .replace('{corporateAction}', corporateActions[(random >> 31) % corporateActions.length])
+    .replace('{quarter}', quarters[(random >> 2) % quarters.length])
+    .replace('{KPIExplanation}', KPIExplanations[(random >> 4) % KPIExplanations.length])
+    .replace('{reviewQuote}', reviewQuotes[(random >> 6) % reviewQuotes.length])
+    .replace('{privateReaction}', privateReactions[(random >> 8) % privateReactions.length])
+    .replace('{officeEvent}', officeEvents[(random >> 10) % officeEvents.length])
+    .replace('{officeEventExplanation}', officeEventExplanations[(random >> 12) % officeEventExplanations.length])
+    .replace('{logSystem}', logSystems[(random >> 14) % logSystems.length])
+    .replace('{meaning}', meanings[(random >> 16) % meanings.length])
+    .replace('{number}', (random % 13) + 1)
+    .replace('{things}', things[(random >> 18) % things.length])
+    .replace('{adjective}', adjectives[(random >> 20) % adjectives.length])
+    .replace('{were/were}', random % 2 === 0 ? 'were' : 'was')
+    .replace('{whatHappened}', ['stopped speaking', 'moved away', 'changed their name', 'started writing it down', 'forgot it entirely', 'became a hermit', 'joined a monastery', 'started a support group', 'wrote a strongly worded letter', 'just laughed'][random % 10]);
+  
+  resultName.textContent = fullName;
+  resultLore.textContent = lore;
+  result.style.display = 'block';
+  
+  // Add to history
+  if (!forgedNames.includes(fullName)) {
+    forgedNames.unshift(fullName);
+    if (forgedNames.length > 8) forgedNames.pop();
+    updateHistory();
+  }
+  
+  updateStats();
+}
+
+function updateHistory() {
+  history.innerHTML = '';
+  forgedNames.forEach(name => {
+    const tag = document.createElement('div');
+    tag.className = 'history-tag';
+    tag.textContent = name;
+    tag.addEventListener('click', () => {
+      resultName.textContent = name;
+      resultLore.textContent = 'Previously forged. The anvil remembers.';
+      result.style.display = 'block';
+    });
+    history.appendChild(tag);
+  });
+}
+
+function updateStats() {
+  stats.textContent = `${forgedNames.length} name${forgedNames.length !== 1 ? 's' : ''} forged on this device`;
+}
+
+forgeBtn.addEventListener('click', forgeName);
+seed.addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') forgeName();
+});
+</script>
+</body>
+</html>
