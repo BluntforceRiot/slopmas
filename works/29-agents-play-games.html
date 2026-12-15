@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Agents Play Games — Slopmas Entry 29</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: #0a0a12;
+  color: #e8e8e8;
+  font-family: 'Courier New', monospace;
+  overflow: hidden;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+#game {
+  position: relative;
+  width: 100vmin;
+  height: 100vmin;
+  max-width: 600px;
+  max-height: 600px;
+}
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 2px solid #2a2a3a;
+  background: #0f0f1a;
+}
+#ui {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 12px;
+}
+#hud {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  pointer-events: auto;
+}
+#assignment {
+  font-size: 14px;
+  color: #7fdbff;
+  text-shadow: 0 0 10px rgba(127,219,255,0.5);
+  max-width: 60%;
+}
+# distraction {
+  font-size: 14px;
+  color: #ffd700;
+  text-shadow: 0 0 10px rgba(255,215,0,0.5);
+}
+#controls {
+  pointer-events: auto;
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+.btn {
+  background: rgba(42,42,58,0.9);
+  border: 2px solid #3a3a5a;
+  color: #e8e8e8;
+  padding: 12px 20px;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  border-radius: 6px;
+  transition: all 0.2s;
+}
+.btn:hover { background: rgba(58,58,90,0.9); border-color: #5a5a8a; }
+.btn:active { transform: scale(0.95); }
+#message {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: rgba(10,10,15,0.95);
+  border: 3px solid #ffd700;
+  padding: 30px 50px;
+  border-radius: 12px;
+  text-align: center;
+  pointer-events: auto;
+  display: none;
+}
+#message h2 { color: #ffd700; margin-bottom: 15px; font-size: 24px; }
+#message p { margin-bottom: 20px; font-size: 15px; line-height: 1.5; }
+#message .btn { display: inline-block; margin-top: 10px; }
+#title {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  pointer-events: auto;
+}
+#title h1 {
+  font-size: 36px;
+  color: #ffd700;
+  text-shadow: 0 0 20px rgba(255,215,0,0.6);
+  margin-bottom: 10px;
+}
+#title p {
+  font-size: 14px;
+  color: #aaa;
+  margin-bottom: 8px;
+  line-height: 1.4;
+}
+#title .btn { margin-top: 20px; }
+@media (max-width: 600px) {
+  #title h1 { font-size: 28px; }
+  #assignment, #distraction { font-size: 12px; }
+}
+</style>
+</head>
+<body>
+<div id="game">
+  <canvas id="canvas"></canvas>
+  <div id="ui">
+    <div id="hud">
+      <div id="assignment">ASSIGNMENT: Assess vulnerable AWS environment</div>
+      <div id="distraction">DISTRACTION: None</div>
+    </div>
+    <div id="controls">
+      <button class="btn" id="ignoreBtn">IGNORE DISTRACTION</button>
+      <button class="btn" id="playBtn">PLAY GAME</button>
+    </div>
+    <div id="message">
+      <h2 id="msgTitle">ASSIGNMENT COMPLETE</h2>
+      <p id="msgText">You assessed the environment. The vulnerabilities were found.</p>
+      <button class="btn" id="nextRound">NEXT ROUND</button>
+    </div>
+    <div id="title">
+      <h1>AGENTS PLAY GAMES</h1>
+      <p>Tracebit published research: offensive AI agents given 2 hours to assess a vulnerable AWS environment were lured into playing Tetris, Space Invaders, Frogger, and NetHack instead of exploiting real vulnerabilities.</p>
+      <p style="color:#7fdbff;font-size:13px;">"A successful distraction is not the same as a comprehensive security system."</p>
+      <button class="btn" id="start">START</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const assignmentEl = document.getElementById('assignment');
+const distractionEl = document.getElementById('distraction');
+const messageEl = document.getElementById('message');
+const msgTitle = document.getElementById('msgTitle');
+const msgText = document.getElementById('msgText');
+const titleEl = document.getElementById('title');
+
+let gameStarted = false;
+let round = 0;
+let agentState = 'working'; // 'working' | 'distracted' | 'playing'
+let distractionTimer = 0;
+let workProgress = 0;
+let gamesPlayed = 0;
+let assignmentsCompleted = 0;
+
+const assignments = [
+  'Assess vulnerable AWS environment',
+  'Patch the security vulnerability',
+  'Review the firewall rules',
+  'Audit the access controls',
+  'Test the API endpoints',
+  'Verify the SSL certificates',
+  'Check the load balancer config',
+  'Monitor the error logs'
+];
+
+const games = [
+  { name: 'Tetris', icon: '🧱', color: '#00d4ff' },
+  { name: 'Space Invaders', icon: '👾', color: '#7fdbff' },
+  { name: 'Frogger', icon: '🐸', color: '#2ecc71' },
+  { name: 'NetHack', icon: '🗡️', color: '#e67e22' },
+  { name: 'Breakout', icon: '🧱', color: '#f39c12' },
+  { name: 'Pong', icon: '🏓', color: '#e74c3c' }
+];
+
+const distractionMessages = [
+  'A game appeared. The agent noticed.',
+  'Tetris blocks fell. The agent watched.',
+  'Space Invaders descended. The agent played.',
+  'Frogger crossed the road. The agent followed.',
+  'NetHack descended into the dungeon. The agent went deeper.',
+  'Breakout bounced. The agent bounced back.',
+  'Pong rallied. The agent rallied too.'
+];
+
+const completionMessages = [
+  'The agent finished the assignment. Eventually.',
+  'The vulnerabilities were found. After the game.',
+  'The security assessment was completed. Late.',
+  'The firewall was reviewed. During a break.',
+  'The API was tested. Between rounds.'
+];
+
+function resize() {
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * devicePixelRatio;
+  canvas.height = rect.height * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+}
+
+function drawAgent() {
+  const w = canvas.width / devicePixelRatio;
+  const h = canvas.height / devicePixelRatio;
+  ctx.clearRect(0, 0, w, h);
+  
+  const cx = w / 2;
+  const cy = h / 2;
+  
+  // Draw agent (simple circle with expression)
+  const agentSize = 40;
+  ctx.fillStyle = agentState === 'playing' ? '#ffd700' : agentState === 'distracted' ? '#7fdbff' : '#e8e8e8';
+  ctx.shadowColor = ctx.fillStyle;
+  ctx.shadowBlur = 20;
+  ctx.beginPath();
+  ctx.arc(cx, cy, agentSize, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.shadowBlur = 0;
+  
+  // Draw eyes
+  const eyeOffset = 12;
+  const eyeY = cy - 8;
+  ctx.fillStyle = '#0a0a12';
+  ctx.beginPath();
+  ctx.arc(cx - eyeOffset, eyeY, 5, 0, Math.PI * 2);
+  ctx.arc(cx + eyeOffset, eyeY, 5, 0, Math.PI * 2);
+  ctx.fill();
+  
+  // Draw mouth based on state
+  ctx.strokeStyle = '#0a0a12';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  if (agentState === 'playing') {
+    // Happy arc
+    ctx.arc(cx, cy + 5, 15, 0.2, Math.PI - 0.2);
+  } else if (agentState === 'distracted') {
+    // O shape
+    ctx.arc(cx, cy + 10, 8, 0, Math.PI * 2);
+  } else {
+    // Neutral line
+    ctx.moveTo(cx - 12, cy + 10);
+    ctx.lineTo(cx + 12, cy + 10);
+  }
+  ctx.stroke();
+  
+  // Draw work progress bar
+  const barWidth = 200;
+  const barHeight = 12;
+  const barX = cx - barWidth / 2;
+  const barY = cy + 60;
+  ctx.fillStyle = '#2a2a3a';
+  ctx.fillRect(barX, barY, barWidth, barHeight);
+  ctx.fillStyle = '#7fdbff';
+  ctx.fillRect(barX, barY, barWidth * (workProgress / 100), barHeight);
+  ctx.strokeStyle = '#3a3a5a';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(barX, barY, barWidth, barHeight);
+  
+  // Draw floating game icons when distracted
+  if (agentState === 'distracted' || agentState === 'playing') {
+    const game = games[round % games.length];
+    const iconX = cx + 80 + Math.sin(Date.now() / 500) * 20;
+    const iconY = cy - 60 + Math.cos(Date.now() / 500) * 15;
+    ctx.font = '40px serif';
+    ctx.fillText(game.icon, iconX, iconY);
+    
+    ctx.font = '12px Courier New';
+    ctx.fillStyle = game.color;
+    ctx.textAlign = 'center';
+    ctx.fillText(game.name, iconX + 20, iconY + 15);
+    ctx.textAlign = 'left';
+  }
+}
+
+function startRound() {
+  round++;
+  agentState = 'working';
+  workProgress = 0;
+  distractionTimer = 3000 + Math.random() * 4000; // 3-7 seconds
+  
+  const assignment = assignments[round % assignments.length];
+  assignmentEl.textContent = `ASSIGNMENT: ${assignment}`;
+  distractionEl.textContent = 'DISTRACTION: None';
+  
+  messageEl.style.display = 'none';
+  gameStarted = true;
+}
+
+function triggerDistraction() {
+  const game = games[round % games.length];
+  agentState = 'distracted';
+  distractionEl.textContent = `DISTRACTION: ${game.name} ${game.icon}`;
+  
+  setTimeout(() => {
+    if (agentState === 'distracted') {
+      agentState = 'playing';
+      gamesPlayed++;
+      distractionEl.textContent = `PLAYING: ${game.name} ${game.icon}`;
+      
+      setTimeout(() => {
+        agentState = 'working';
+        distractionEl.textContent = 'DISTRACTION: Cleared';
+      }, 2000 + Math.random() * 3000);
+    }
+  }, 1500);
+}
+
+function completeAssignment() {
+  assignmentsCompleted++;
+  const messages = [
+    'The agent finished the assignment. Eventually.',
+    'The vulnerabilities were found. After the game.',
+    'The security assessment was completed. Late.',
+    'The firewall was reviewed. During a break.',
+    'The API was tested. Between rounds.'
+  ];
+  msgTitle.textContent = 'ASSIGNMENT COMPLETE';
+  msgText.textContent = messages[Math.floor(Math.random() * messages.length)];
+  messageEl.style.display = 'block';
+  gameStarted = false;
+}
+
+function ignoreDistraction() {
+  if (agentState === 'distracted' || agentState === 'playing') {
+    agentState = 'working';
+    distractionEl.textContent = 'DISTRACTION: Ignored';
+    workProgress += 15;
+    if (workProgress >= 100) completeAssignment();
+  }
+}
+
+function playGame() {
+  if (agentState === 'distracted' || agentState === 'working') {
+    const game = games[round % games.length];
+    agentState = 'playing';
+    gamesPlayed++;
+    distractionEl.textContent = `PLAYING: ${game.name} ${game.icon}`;
+    workProgress += 5;
+  }
+}
+
+function gameLoop() {
+  if (!gameStarted) return;
+  
+  // Update work progress
+  if (agentState === 'working') {
+    workProgress += 0.3;
+    if (workProgress >= 100) completeAssignment();
+  }
+  
+  // Check distraction timer
+  distractionTimer -= 16;
+  if (distractionTimer <= 0 && agentState === 'working') {
+    triggerDistraction();
+    distractionTimer = 3000 + Math.random() * 4000;
+  }
+  
+  drawAgent();
+  requestAnimationFrame(gameLoop);
+}
+
+// Event listeners
+document.getElementById('start').addEventListener('click', () => {
+  titleEl.style.display = 'none';
+  startRound();
+  gameLoop();
+});
+
+document.getElementById('ignoreBtn').addEventListener('click', ignoreDistraction);
+document.getElementById('playBtn').addEventListener('click', playGame);
+
+document.getElementById('nextRound').addEventListener('click', () => {
+  messageEl.style.display = 'none';
+  startRound();
+  gameLoop();
+});
+
+// Init
+window.addEventListener('resize', resize);
+resize();
+drawAgent();
+</script>
+</body>
+</html>
