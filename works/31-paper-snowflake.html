@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Paper Snowflake — Fold. Cut. Unfold.</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: linear-gradient(180deg, #0a1628 0%, #1a2a4a 50%, #0f1a30 100%);
+  color: #e8e8e8;
+  font-family: 'Courier New', monospace;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px;
+  overflow-x: hidden;
+}
+h1 {
+  color: #cfe8ff;
+  font-size: 22px;
+  text-shadow: 0 0 15px rgba(160,210,255,0.5);
+  margin-bottom: 4px;
+  letter-spacing: 2px;
+}
+.subtitle {
+  color: #7a92b8;
+  font-size: 12px;
+  margin-bottom: 14px;
+}
+#stage {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+}
+canvas {
+  width: 100%;
+  display: block;
+  background: #f4f8ff;
+  border-radius: 12px;
+  box-shadow: 0 0 40px rgba(120,170,255,0.25);
+  touch-action: none;
+  cursor: crosshair;
+}
+#foldCanvas { background: #fdf6ec; }
+#controls {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+  width: 100%;
+  max-width: 480px;
+}
+.btn {
+  background: rgba(40,60,100,0.85);
+  border: 2px solid #4a6a9a;
+  color: #e8f2ff;
+  padding: 12px 18px;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: all 0.15s;
+  flex: 1;
+  min-width: 100px;
+}
+.btn:hover { background: rgba(60,90,140,0.9); border-color: #6a8aba; }
+.btn:active { transform: scale(0.96); }
+.btn.primary {
+  background: linear-gradient(135deg, #3a6ab8 0%, #5a8ad8 100%);
+  border-color: #7aa2e2;
+  font-weight: bold;
+}
+#mode {
+  text-align: center;
+  font-size: 13px;
+  color: #9ab8e0;
+  margin-top: 10px;
+  min-height: 18px;
+}
+#gallery {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+  max-width: 480px;
+}
+.gallery-thumb {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  border: 2px solid #3a5a8a;
+  cursor: pointer;
+  background: #f4f8ff;
+}
+@media (max-width: 500px) {
+  h1 { font-size: 18px; }
+  .btn { padding: 10px 12px; font-size: 13px; min-width: 80px; }
+}
+</style>
+</head>
+<body>
+<h1>PAPER SNOWFLAKE</h1>
+<div class="subtitle">fold the paper · draw your cuts · hit unfold · keep what you made</div>
+
+<div id="stage">
+  <canvas id="foldCanvas"></canvas>
+  <canvas id="resultCanvas" style="display:none;"></canvas>
+</div>
+
+<div id="controls">
+  <button class="btn" id="foldBtn">FOLD</button>
+  <button class="btn" id="cutBtn" disabled>CUT ✂</button>
+  <button class="btn primary" id="unfoldBtn" disabled>UNFOLD ❄</button>
+  <button class="btn" id="keepBtn" style="display:none;">KEEP + NEW</button>
+</div>
+
+<div id="mode">Step 1: FOLD — pick how many folds (2–8). More folds = more symmetrical snowflake.</div>
+<div id="gallery"></div>
+
+<script>
+const foldCanvas = document.getElementById('foldCanvas');
+const resultCanvas = document.getElementById('resultCanvas');
+const fctx = foldCanvas.getContext('2d');
+const rctx = resultCanvas.getContext('2d');
+const foldBtn = document.getElementById('foldBtn');
+const cutBtn = document.getElementById('cutBtn');
+const unfoldBtn = document.getElementById('unfoldBtn');
+const keepBtn = document.getElementById('keepBtn');
+const modeEl = document.getElementById('mode');
+const gallery = document.getElementById('gallery');
+
+let folds = 4; // default 4-fold (classic paper snowflake)
+let foldAngle = Math.PI / folds; // angle of the wedge
+let cuts = []; // array of {points: [{x,y},...]} in folded-wedge space
+let currentCut = null;
+let phase = 'fold'; // 'fold' | 'cut' | 'unfold'
+let keptCount = 0;
+
+const DPR = Math.min(window.devicePixelRatio || 1, 2);
+const SIZE = 480;
+
+function setupCanvas(canvas) {
+  canvas.width = SIZE * DPR;
+  canvas.height = SIZE * DPR;
+  canvas.style.width = '100%';
+  canvas.style.height = 'auto';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(DPR, DPR);
+  return ctx;
+}
+
+let fc = setupCanvas(foldCanvas);
+let rc = setupCanvas(resultCanvas);
+
+// ---------- FOLD ----------
+function drawFolded() {
+  fc.clearRect(0, 0, SIZE, SIZE);
+  // paper background
+  fc.fillStyle = '#fdf6ec';
+  fc.fillRect(0, 0, SIZE, SIZE);
+
+  // draw the folded wedge (a pie slice from center)
+  const cx = SIZE / 2;
+  const cy = SIZE / 2;
+  const radius = SIZE * 0.42;
+
+  // the wedge spans foldAngle, starting at top (pointing up)
+  const startAngle = -Math.PI / 2 - foldAngle / 2;
+  const endAngle = startAngle + foldAngle;
+
+  // wedge fill
+  fc.beginPath();
+  fc.moveTo(cx, cy);
+  fc.arc(cx, cy, radius, startAngle, endAngle);
+  fc.closePath();
+  fc.fillStyle = '#fff9f0';
+  fc.fill();
+  fc.strokeStyle = '#c8b898';
+  fc.lineWidth = 2;
+  fc.stroke();
+
+  // fold lines (showing where folds are)
+  for (let i = 1; i < folds; i++) {
+    const a = startAngle + (foldAngle * i) / folds;
+    fc.beginPath();
+    fc.moveTo(cx, cy);
+    fc.lineTo(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius);
+    fc.strokeStyle = 'rgba(180,160,130,0.4)';
+    fc.lineWidth = 1;
+    fc.setLineDash([4, 4]);
+    fc.stroke();
+    fc.setLineDash([]);
+  }
+
+  // draw cuts on the wedge
+  drawCuts(fc, cx, cy, startAngle);
+
+  // label
+  fc.fillStyle = '#8a7a5a';
+  fc.font = '13px Courier New';
+  fc.textAlign = 'center';
+  fc.fillText(`folded ${folds}× — draw your cuts on the wedge`, cx, SIZE - 20);
+}
+
+function drawCuts(ctx, cx, cy, startAngle) {
+  // transform cut points from full-circle space to wedge space and draw
+  for (const cut of cuts) {
+    if (cut.points.length < 2) continue;
+    ctx.beginPath();
+    for (let i = 0; i < cut.points.length; i++) {
+      const p = cut.points[i];
+      // convert to polar
+      const dx = p.x - cx;
+      const dy = p.y - cy;
+      const r = Math.sqrt(dx * dx + dy * dy);
+      let theta = Math.atan2(dy, dx);
+      // normalize to wedge
+      theta = ((theta - startAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+      if (theta <= foldAngle) {
+        const px = cx + Math.cos(startAngle + theta) * r;
+        const py = cy + Math.sin(startAngle + theta) * r;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+    }
+    ctx.strokeStyle = '#b85a5a';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+}
+
+// ---------- CUT (draw on wedge) ----------
+function getPointerPos(e) {
+  const rect = foldCanvas.getBoundingClientRect();
+  const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+  const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+  return {
+    x: (clientX - rect.left) * (SIZE / rect.width),
+    y: (clientY - rect.top) * (SIZE / rect.height)
+  };
+}
+
+function onCutStart(e) {
+  e.preventDefault();
+  const pos = getPointerPos(e);
+  const cx = SIZE / 2;
+  const cy = SIZE / 2;
+  const startAngle = -Math.PI / 2 - foldAngle / 2;
+
+  // check if inside wedge
+  const dx = pos.x - cx;
+  const dy = pos.y - cy;
+  const r = Math.sqrt(dx * dx + dy * dy);
+  if (r > SIZE * 0.44) return; // outside paper
+  let theta = Math.atan2(dy, dx);
+  theta = ((theta - startAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+  if (theta > foldAngle) return; // outside wedge
+
+  currentCut = { points: [pos] };
+  cuts.push(currentCut);
+  drawFolded();
+}
+
+function onCutMove(e) {
+  if (!currentCut) return;
+  e.preventDefault();
+  const pos = getPointerPos(e);
+  // only add if inside wedge
+  const cx = SIZE / 2;
+  const cy = SIZE / 2;
+  const startAngle = -Math.PI / 2 - foldAngle / 2;
+  const dx = pos.x - cx;
+  const dy = pos.y - cy;
+  const r = Math.sqrt(dx * dx + dy * dy);
+  if (r > SIZE * 0.44) return;
+  let theta = Math.atan2(dy, dx);
+  theta = ((theta - startAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+  if (theta > foldAngle) return;
+
+  const last = currentCut.points[currentCut.points.length - 1];
+  const dist = Math.sqrt((pos.x - last.x) ** 2 + (pos.y - last.y) ** 2);
+  if (dist > 3) {
+    currentCut.points.push(pos);
+    drawFolded();
+  }
+}
+
+function onCutEnd() {
+  currentCut = null;
+  // any completed stroke enables UNFOLD — the payoff button
+  if (cuts.length > 0) unfoldBtn.disabled = false;
+}
+
+foldCanvas.addEventListener('mousedown', onCutStart);
+foldCanvas.addEventListener('mousemove', onCutMove);
+foldCanvas.addEventListener('mouseup', onCutEnd);
+foldCanvas.addEventListener('mouseleave', onCutEnd);
+foldCanvas.addEventListener('touchstart', onCutStart, { passive: false });
+foldCanvas.addEventListener('touchmove', onCutMove, { passive: false });
+foldCanvas.addEventListener('touchend', onCutEnd);
+
+// ---------- UNFOLD ----------
+function drawUnfolded() {
+  rc.clearRect(0, 0, SIZE, SIZE);
+  rc.fillStyle = '#0a1628';
+  rc.fillRect(0, 0, SIZE, SIZE);
+
+  const cx = SIZE / 2;
+  const cy = SIZE / 2;
+  const radius = SIZE * 0.42;
+  const symmetry = folds * 2; // full circle symmetry
+
+  // draw snowflake: replicate each cut around the circle
+  for (let s = 0; s < symmetry; s++) {
+    const rot = (Math.PI * 2 * s) / symmetry;
+    rc.save();
+    rc.translate(cx, cy);
+    rc.rotate(rot);
+    rc.translate(-cx, -cy);
+
+    for (const cut of cuts) {
+      if (cut.points.length < 2) continue;
+      rc.beginPath();
+      for (let i = 0; i < cut.points.length; i++) {
+        const p = cut.points[i];
+        if (i === 0) rc.moveTo(p.x, p.y);
+        else rc.lineTo(p.x, p.y);
+      }
+      rc.strokeStyle = '#e8f4ff';
+      rc.lineWidth = 2.5;
+      rc.lineCap = 'round';
+      rc.stroke();
+    }
+    rc.restore();
+  }
+
+  // center sparkle
+  rc.fillStyle = '#ffd700';
+  rc.shadowColor = '#ffd700';
+  rc.shadowBlur = 15;
+  rc.beginPath();
+  rc.arc(cx, cy, 5, 0, Math.PI * 2);
+  rc.fill();
+  rc.shadowBlur = 0;
+
+  // falling snow dots
+  rc.fillStyle = 'rgba(200,225,255,0.5)';
+  for (let i = 0; i < 30; i++) {
+    const x = (i * 137.5) % SIZE;
+    const y = (i * 89.3) % SIZE;
+    rc.beginPath();
+    rc.arc(x, y, 1.5, 0, Math.PI * 2);
+    rc.fill();
+  }
+}
+
+// ---------- CONTROLS ----------
+foldBtn.addEventListener('click', () => {
+  const n = parseInt(prompt('How many folds? (2–8). More folds = more symmetrical snowflake.', String(folds)));
+  if (!n || n < 2 || n > 8) return;
+  folds = n;
+  foldAngle = Math.PI / folds;
+  cuts = [];
+  phase = 'cut';
+  cutBtn.disabled = false;
+  unfoldBtn.disabled = true;
+  modeEl.textContent = `Step 2: CUT — draw your cuts on the folded wedge. Every cut repeats ${folds * 2}× when you unfold.`;
+  drawFolded();
+});
+
+cutBtn.addEventListener('click', () => {
+  // clear all cuts and start fresh drawing
+  cuts = [];
+  unfoldBtn.disabled = true;
+  modeEl.textContent = 'Draw on the wedge with mouse or finger. Each stroke = one cut line.';
+  drawFolded();
+});
+
+unfoldBtn.addEventListener('click', () => {
+  phase = 'unfold';
+  foldCanvas.style.display = 'none';
+  resultCanvas.style.display = 'block';
+  drawUnfolded();
+  keepBtn.style.display = 'block';
+  cutBtn.disabled = true;
+  unfoldBtn.disabled = true;
+  modeEl.textContent = '❄ Your snowflake. Every cut repeated ' + (folds * 2) + '× around the circle. No two the same.';
+});
+
+keepBtn.addEventListener('click', () => {
+  // save to gallery as data URL thumbnail
+  const thumb = document.createElement('canvas');
+  thumb.width = 56;
+  thumb.height = 56;
+  const tctx = thumb.getContext('2d');
+  tctx.drawImage(resultCanvas, 0, 0, 56, 56);
+  const img = document.createElement('img');
+  img.className = 'gallery-thumb';
+  img.src = thumb.toDataURL();
+  img.title = 'Folded ' + folds + '×';
+  gallery.prepend(img);
+  keptCount++;
+
+  // reset to fold phase
+  phase = 'fold';
+  folds = 4;
+  foldAngle = Math.PI / folds;
+  cuts = [];
+  foldCanvas.style.display = 'block';
+  resultCanvas.style.display = 'none';
+  keepBtn.style.display = 'none';
+  cutBtn.disabled = true;
+  unfoldBtn.disabled = true;
+  modeEl.textContent = 'Step 1: FOLD — pick how many folds (2–8). More folds = more symmetrical snowflake.';
+  drawFolded();
+});
+
+// init
+drawFolded();
+</script>
+</body>
+</html>
