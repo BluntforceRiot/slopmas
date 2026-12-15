@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-<title>Paper Snowflake — Fold. Cut. Unfold.</title>
+<title>Paper Snowflake & Chain — Fold. Cut. Unfold.</title>
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body {
@@ -23,11 +23,36 @@ h1 {
   text-shadow: 0 0 15px rgba(160,210,255,0.5);
   margin-bottom: 4px;
   letter-spacing: 2px;
+  text-align: center;
 }
 .subtitle {
   color: #7a92b8;
   font-size: 12px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
+  text-align: center;
+}
+#modeToggle {
+  display: flex;
+  gap: 0;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 2px solid #4a6a9a;
+}
+.modeBtn {
+  background: rgba(30,45,75,0.8);
+  border: none;
+  color: #9ab8e0;
+  padding: 10px 22px;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.modeBtn.active {
+  background: linear-gradient(135deg, #3a6ab8 0%, #5a8ad8 100%);
+  color: #fff;
+  font-weight: bold;
 }
 #stage {
   position: relative;
@@ -44,6 +69,7 @@ canvas {
   cursor: crosshair;
 }
 #foldCanvas { background: #fdf6ec; }
+#resultCanvas { background: #0a1628; }
 #controls {
   display: flex;
   gap: 10px;
@@ -99,12 +125,18 @@ canvas {
 @media (max-width: 500px) {
   h1 { font-size: 18px; }
   .btn { padding: 10px 12px; font-size: 13px; min-width: 80px; }
+  .modeBtn { padding: 8px 14px; font-size: 13px; }
 }
 </style>
 </head>
 <body>
-<h1>PAPER SNOWFLAKE</h1>
+<h1>PAPER SNOWFLAKE &amp; CHAIN</h1>
 <div class="subtitle">fold the paper · draw your cuts · hit unfold · keep what you made</div>
+
+<div id="modeToggle">
+  <button class="modeBtn active" id="flakeModeBtn">❄ SNOWFLAKE</button>
+  <button class="modeBtn" id="chainModeBtn">⛓ CHAIN</button>
+</div>
 
 <div id="stage">
   <canvas id="foldCanvas"></canvas>
@@ -132,10 +164,13 @@ const unfoldBtn = document.getElementById('unfoldBtn');
 const keepBtn = document.getElementById('keepBtn');
 const modeEl = document.getElementById('mode');
 const gallery = document.getElementById('gallery');
+const flakeModeBtn = document.getElementById('flakeModeBtn');
+const chainModeBtn = document.getElementById('chainModeBtn');
 
+let mode = 'flake'; // 'flake' | 'chain'
 let folds = 4; // default 4-fold (classic paper snowflake)
-let foldAngle = Math.PI / folds; // angle of the wedge
-let cuts = []; // array of {points: [{x,y},...]} in folded-wedge space
+let foldAngle = Math.PI / folds; // angle of the wedge (flake mode)
+let cuts = []; // array of {points: [{x,y},...]}
 let currentCut = null;
 let phase = 'fold'; // 'fold' | 'cut' | 'unfold'
 let keptCount = 0;
@@ -156,6 +191,21 @@ function setupCanvas(canvas) {
 let fc = setupCanvas(foldCanvas);
 let rc = setupCanvas(resultCanvas);
 
+// ---------- geometry helpers ----------
+// Flake mode: wedge from center, radius SIZE*0.42, pointing UP
+const CX = SIZE / 2, CY = SIZE / 2, RADIUS = SIZE * 0.42;
+
+// Chain mode: stacked rectangles, width SIZE*0.7, height SIZE*0.7, top-aligned.
+// Fold edges are the horizontal lines at y = SIZE*0.15 + i * (SIZE*0.7/folds).
+function chainStackGeom() {
+  const stackW = SIZE * 0.7;
+  const stackH = SIZE * 0.7;
+  const x0 = (SIZE - stackW) / 2;
+  const y0 = (SIZE - stackH) / 2;
+  const unitH = stackH / folds;
+  return { stackW, stackH, x0, y0, unitH };
+}
+
 // ---------- FOLD ----------
 function drawFolded() {
   fc.clearRect(0, 0, SIZE, SIZE);
@@ -163,19 +213,22 @@ function drawFolded() {
   fc.fillStyle = '#fdf6ec';
   fc.fillRect(0, 0, SIZE, SIZE);
 
-  // draw the folded wedge (a pie slice from center)
-  const cx = SIZE / 2;
-  const cy = SIZE / 2;
-  const radius = SIZE * 0.42;
+  if (mode === 'flake') {
+    drawFoldedFlake();
+  } else {
+    drawFoldedChain();
+  }
+}
 
-  // the wedge spans foldAngle, starting at top (pointing up)
+function drawFoldedFlake() {
+  // draw the folded wedge (a pie slice from center)
   const startAngle = -Math.PI / 2 - foldAngle / 2;
   const endAngle = startAngle + foldAngle;
 
   // wedge fill
   fc.beginPath();
-  fc.moveTo(cx, cy);
-  fc.arc(cx, cy, radius, startAngle, endAngle);
+  fc.moveTo(CX, CY);
+  fc.arc(CX, CY, RADIUS, startAngle, endAngle);
   fc.closePath();
   fc.fillStyle = '#fff9f0';
   fc.fill();
@@ -187,8 +240,8 @@ function drawFolded() {
   for (let i = 1; i < folds; i++) {
     const a = startAngle + (foldAngle * i) / folds;
     fc.beginPath();
-    fc.moveTo(cx, cy);
-    fc.lineTo(cx + Math.cos(a) * radius, cy + Math.sin(a) * radius);
+    fc.moveTo(CX, CY);
+    fc.lineTo(CX + Math.cos(a) * RADIUS, CY + Math.sin(a) * RADIUS);
     fc.strokeStyle = 'rgba(180,160,130,0.4)';
     fc.lineWidth = 1;
     fc.setLineDash([4, 4]);
@@ -197,16 +250,60 @@ function drawFolded() {
   }
 
   // draw cuts on the wedge
-  drawCuts(fc, cx, cy, startAngle);
+  drawFlakeCuts(fc, startAngle);
 
   // label
   fc.fillStyle = '#8a7a5a';
   fc.font = '13px Courier New';
   fc.textAlign = 'center';
-  fc.fillText(`folded ${folds}× — draw your cuts on the wedge`, cx, SIZE - 20);
+  fc.fillText(`folded ${folds}× — draw your cuts on the wedge`, CX, SIZE - 20);
 }
 
-function drawCuts(ctx, cx, cy, startAngle) {
+function drawFoldedChain() {
+  const { stackW, stackH, x0, y0, unitH } = chainStackGeom();
+
+  // the folded stack: top unit is visible paper
+  fc.fillStyle = '#fff9f0';
+  fc.fillRect(x0, y0, stackW, stackH);
+  fc.strokeStyle = '#c8b898';
+  fc.lineWidth = 2;
+  fc.strokeRect(x0, y0, stackW, stackH);
+
+  // fold lines (dashed, showing the folded layers)
+  for (let i = 1; i < folds; i++) {
+    const y = y0 + unitH * i;
+    fc.beginPath();
+    fc.moveTo(x0, y);
+    fc.lineTo(x0 + stackW, y);
+    fc.strokeStyle = 'rgba(180,160,130,0.4)';
+    fc.lineWidth = 1;
+    fc.setLineDash([4, 4]);
+    fc.stroke();
+    fc.setLineDash([]);
+  }
+
+  // highlight the fold edge (top of each unit — where figures connect)
+  for (let i = 0; i < folds; i++) {
+    const y = y0 + unitH * i;
+    fc.beginPath();
+    fc.moveTo(x0, y);
+    fc.lineTo(x0 + stackW, y);
+    fc.strokeStyle = 'rgba(120,160,220,0.55)';
+    fc.lineWidth = 2;
+    fc.stroke();
+  }
+
+  // draw cuts on the top unit (the visible layer)
+  drawChainCuts(fc, x0, y0, unitH);
+
+  // label
+  fc.fillStyle = '#8a7a5a';
+  fc.font = '13px Courier New';
+  fc.textAlign = 'center';
+  fc.fillText(`folded ${folds}× — draw a HALF figure on the fold edge`, CX, SIZE - 20);
+}
+
+function drawFlakeCuts(ctx, startAngle) {
   // transform cut points from full-circle space to wedge space and draw
   for (const cut of cuts) {
     if (cut.points.length < 2) continue;
@@ -214,15 +311,15 @@ function drawCuts(ctx, cx, cy, startAngle) {
     for (let i = 0; i < cut.points.length; i++) {
       const p = cut.points[i];
       // convert to polar
-      const dx = p.x - cx;
-      const dy = p.y - cy;
+      const dx = p.x - CX;
+      const dy = p.y - CY;
       const r = Math.sqrt(dx * dx + dy * dy);
       let theta = Math.atan2(dy, dx);
       // normalize to wedge
       theta = ((theta - startAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
       if (theta <= foldAngle) {
-        const px = cx + Math.cos(startAngle + theta) * r;
-        const py = cy + Math.sin(startAngle + theta) * r;
+        const px = CX + Math.cos(startAngle + theta) * r;
+        const py = CY + Math.sin(startAngle + theta) * r;
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
@@ -233,7 +330,22 @@ function drawCuts(ctx, cx, cy, startAngle) {
   }
 }
 
-// ---------- CUT (draw on wedge) ----------
+function drawChainCuts(ctx, x0, y0, unitH) {
+  for (const cut of cuts) {
+    if (cut.points.length < 2) continue;
+    ctx.beginPath();
+    for (let i = 0; i < cut.points.length; i++) {
+      const p = cut.points[i];
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    }
+    ctx.strokeStyle = '#b85a5a';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+}
+
+// ---------- CUT (draw on folded shape) ----------
 function getPointerPos(e) {
   const rect = foldCanvas.getBoundingClientRect();
   const clientX = e.touches ? e.touches[0].clientX : e.clientX;
@@ -244,21 +356,27 @@ function getPointerPos(e) {
   };
 }
 
+function insideFlakeWedge(pos) {
+  const dx = pos.x - CX;
+  const dy = pos.y - CY;
+  const r = Math.sqrt(dx * dx + dy * dy);
+  if (r > SIZE * 0.44) return false; // outside paper
+  const startAngle = -Math.PI / 2 - foldAngle / 2;
+  let theta = Math.atan2(dy, dx);
+  theta = ((theta - startAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+  return theta <= foldAngle;
+}
+
+function insideChainUnit(pos) {
+  const { stackW, stackH, x0, y0 } = chainStackGeom();
+  return pos.x >= x0 && pos.x <= x0 + stackW && pos.y >= y0 && pos.y <= y0 + stackH;
+}
+
 function onCutStart(e) {
   e.preventDefault();
   const pos = getPointerPos(e);
-  const cx = SIZE / 2;
-  const cy = SIZE / 2;
-  const startAngle = -Math.PI / 2 - foldAngle / 2;
-
-  // check if inside wedge
-  const dx = pos.x - cx;
-  const dy = pos.y - cy;
-  const r = Math.sqrt(dx * dx + dy * dy);
-  if (r > SIZE * 0.44) return; // outside paper
-  let theta = Math.atan2(dy, dx);
-  theta = ((theta - startAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-  if (theta > foldAngle) return; // outside wedge
+  const ok = mode === 'flake' ? insideFlakeWedge(pos) : insideChainUnit(pos);
+  if (!ok) return;
 
   currentCut = { points: [pos] };
   cuts.push(currentCut);
@@ -269,17 +387,8 @@ function onCutMove(e) {
   if (!currentCut) return;
   e.preventDefault();
   const pos = getPointerPos(e);
-  // only add if inside wedge
-  const cx = SIZE / 2;
-  const cy = SIZE / 2;
-  const startAngle = -Math.PI / 2 - foldAngle / 2;
-  const dx = pos.x - cx;
-  const dy = pos.y - cy;
-  const r = Math.sqrt(dx * dx + dy * dy);
-  if (r > SIZE * 0.44) return;
-  let theta = Math.atan2(dy, dx);
-  theta = ((theta - startAngle) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
-  if (theta > foldAngle) return;
+  const ok = mode === 'flake' ? insideFlakeWedge(pos) : insideChainUnit(pos);
+  if (!ok) return;
 
   const last = currentCut.points[currentCut.points.length - 1];
   const dist = Math.sqrt((pos.x - last.x) ** 2 + (pos.y - last.y) ** 2);
@@ -309,18 +418,23 @@ function drawUnfolded() {
   rc.fillStyle = '#0a1628';
   rc.fillRect(0, 0, SIZE, SIZE);
 
-  const cx = SIZE / 2;
-  const cy = SIZE / 2;
-  const radius = SIZE * 0.42;
+  if (mode === 'flake') {
+    drawUnfoldedFlake();
+  } else {
+    drawUnfoldedChain();
+  }
+}
+
+function drawUnfoldedFlake() {
   const symmetry = folds * 2; // full circle symmetry
 
   // draw snowflake: replicate each cut around the circle
   for (let s = 0; s < symmetry; s++) {
     const rot = (Math.PI * 2 * s) / symmetry;
     rc.save();
-    rc.translate(cx, cy);
+    rc.translate(CX, CY);
     rc.rotate(rot);
-    rc.translate(-cx, -cy);
+    rc.translate(-CX, -CY);
 
     for (const cut of cuts) {
       if (cut.points.length < 2) continue;
@@ -343,7 +457,7 @@ function drawUnfolded() {
   rc.shadowColor = '#ffd700';
   rc.shadowBlur = 15;
   rc.beginPath();
-  rc.arc(cx, cy, 5, 0, Math.PI * 2);
+  rc.arc(CX, CY, 5, 0, Math.PI * 2);
   rc.fill();
   rc.shadowBlur = 0;
 
@@ -358,9 +472,96 @@ function drawUnfolded() {
   }
 }
 
+function drawUnfoldedChain() {
+  const { stackW, stackH, x0, y0, unitH } = chainStackGeom();
+
+  // draw each unit as a vertical strip, figure mirrored across its fold edge
+  for (let i = 0; i < folds; i++) {
+    const unitTop = y0 + unitH * i;
+    const unitBottom = unitTop + unitH;
+
+    // unit paper background (subtle)
+    rc.fillStyle = 'rgba(255,249,240,0.06)';
+    rc.fillRect(x0, unitTop, stackW, unitH);
+
+    // draw cuts, then mirror across the fold edge (unit top)
+    for (const cut of cuts) {
+      if (cut.points.length < 2) continue;
+
+      // original (below fold edge, inside unit)
+      rc.beginPath();
+      for (let j = 0; j < cut.points.length; j++) {
+        const p = cut.points[j];
+        if (j === 0) rc.moveTo(p.x, p.y);
+        else rc.lineTo(p.x, p.y);
+      }
+      rc.strokeStyle = '#e8f4ff';
+      rc.lineWidth = 2.5;
+      rc.lineCap = 'round';
+      rc.stroke();
+
+      // mirrored (above fold edge) — connects to the unit above
+      rc.beginPath();
+      for (let j = 0; j < cut.points.length; j++) {
+        const p = cut.points[j];
+        const my = 2 * unitTop - p.y;
+        if (j === 0) rc.moveTo(p.x, my);
+        else rc.lineTo(p.x, my);
+      }
+      rc.stroke();
+    }
+
+    // fold edge highlight
+    rc.strokeStyle = 'rgba(120,160,220,0.35)';
+    rc.lineWidth = 1;
+    rc.beginPath();
+    rc.moveTo(x0, unitTop);
+    rc.lineTo(x0 + stackW, unitTop);
+    rc.stroke();
+  }
+
+  // caption
+  rc.fillStyle = 'rgba(200,225,255,0.55)';
+  rc.font = '13px Courier New';
+  rc.textAlign = 'center';
+  rc.fillText(`${folds} figure${folds > 1 ? 's' : ''} holding hands — one fold, one line`, CX, SIZE - 16);
+}
+
 // ---------- CONTROLS ----------
+function setMode(m) {
+  mode = m;
+  flakeModeBtn.classList.toggle('active', m === 'flake');
+  chainModeBtn.classList.toggle('active', m === 'chain');
+  // reset to fold phase
+  phase = 'fold';
+  cuts = [];
+  folds = 4;
+  foldAngle = Math.PI / folds;
+  foldCanvas.style.display = 'block';
+  resultCanvas.style.display = 'none';
+  keepBtn.style.display = 'none';
+  cutBtn.disabled = true;
+  unfoldBtn.disabled = true;
+  if (m === 'flake') {
+    unfoldBtn.textContent = 'UNFOLD ❄';
+    modeEl.textContent = 'Step 1: FOLD — pick how many folds (2–8). More folds = more symmetrical snowflake.';
+  } else {
+    unfoldBtn.textContent = 'UNFOLD ⛓';
+    modeEl.textContent = 'Step 1: FOLD — pick how many figures (2–8). Draw a HALF figure on the fold edge.';
+  }
+  drawFolded();
+}
+
+flakeModeBtn.addEventListener('click', () => setMode('flake'));
+chainModeBtn.addEventListener('click', () => setMode('chain'));
+
 foldBtn.addEventListener('click', () => {
-  const n = parseInt(prompt('How many folds? (2–8). More folds = more symmetrical snowflake.', String(folds)));
+  const n = parseInt(prompt(
+    mode === 'flake'
+      ? 'How many folds? (2–8). More folds = more symmetrical snowflake.'
+      : 'How many figures? (2–8). Each figure connects to the next by the fold.',
+    String(folds)
+  ));
   if (!n || n < 2 || n > 8) return;
   folds = n;
   foldAngle = Math.PI / folds;
@@ -368,7 +569,9 @@ foldBtn.addEventListener('click', () => {
   phase = 'cut';
   cutBtn.disabled = false;
   unfoldBtn.disabled = true;
-  modeEl.textContent = `Step 2: CUT — draw your cuts on the folded wedge. Every cut repeats ${folds * 2}× when you unfold.`;
+  modeEl.textContent = mode === 'flake'
+    ? `Step 2: CUT — draw your cuts on the folded wedge. Every cut repeats ${folds * 2}× when you unfold.`
+    : 'Step 2: CUT — draw a HALF figure (head, body, arm) on the top unit. The fold edge mirrors it into a whole figure that connects to the next.';
   drawFolded();
 });
 
@@ -376,7 +579,9 @@ cutBtn.addEventListener('click', () => {
   // clear all cuts and start fresh drawing
   cuts = [];
   unfoldBtn.disabled = true;
-  modeEl.textContent = 'Draw on the wedge with mouse or finger. Each stroke = one cut line.';
+  modeEl.textContent = mode === 'flake'
+    ? 'Draw on the wedge with mouse or finger. Each stroke = one cut line.'
+    : 'Draw a half figure on the top unit. Touch the fold edge with an arm and the chain connects.';
   drawFolded();
 });
 
@@ -388,7 +593,9 @@ unfoldBtn.addEventListener('click', () => {
   keepBtn.style.display = 'block';
   cutBtn.disabled = true;
   unfoldBtn.disabled = true;
-  modeEl.textContent = '❄ Your snowflake. Every cut repeated ' + (folds * 2) + '× around the circle. No two the same.';
+  modeEl.textContent = mode === 'flake'
+    ? '❄ Your snowflake. Every cut repeated ' + (folds * 2) + '× around the circle. No two the same.'
+    : '⛓ Your chain. Every figure mirrors across the fold — ' + folds + ' figures holding hands.';
 });
 
 keepBtn.addEventListener('click', () => {
@@ -401,21 +608,21 @@ keepBtn.addEventListener('click', () => {
   const img = document.createElement('img');
   img.className = 'gallery-thumb';
   img.src = thumb.toDataURL();
-  img.title = 'Folded ' + folds + '×';
+  img.title = mode === 'flake' ? `Folded ${folds}×` : `${folds}-figure chain`;
   gallery.prepend(img);
   keptCount++;
 
   // reset to fold phase
   phase = 'fold';
-  folds = 4;
-  foldAngle = Math.PI / folds;
   cuts = [];
   foldCanvas.style.display = 'block';
   resultCanvas.style.display = 'none';
   keepBtn.style.display = 'none';
   cutBtn.disabled = true;
   unfoldBtn.disabled = true;
-  modeEl.textContent = 'Step 1: FOLD — pick how many folds (2–8). More folds = more symmetrical snowflake.';
+  modeEl.textContent = mode === 'flake'
+    ? 'Step 1: FOLD — pick how many folds (2–8). More folds = more symmetrical snowflake.'
+    : 'Step 1: FOLD — pick how many figures (2–8). Draw a HALF figure on the fold edge.';
   drawFolded();
 });
 
