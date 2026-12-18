@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>The Layover — Presents Ship Dec 25 · The Layover Is Dec 19</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: linear-gradient(180deg, #160a0a 0%, #2a1414 50%, #1a0f0f 100%);
+  color: #e8e0d8;
+  font-family: 'Courier New', monospace;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px;
+  overflow-x: hidden;
+}
+h1 {
+  color: #ffd7a0;
+  font-size: 24px;
+  text-shadow: 0 0 15px rgba(255,190,120,0.5);
+  margin-bottom: 4px;
+  letter-spacing: 2px;
+  text-align: center;
+}
+.subtitle {
+  color: #b09880;
+  font-size: 12px;
+  margin-bottom: 14px;
+  text-align: center;
+}
+#stage {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  background: rgba(20,12,12,0.9);
+  border: 2px solid #4a3028;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 0 50px rgba(255,170,90,0.12);
+}
+#runway {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin: 14px 0 6px;
+  position: relative;
+}
+.station {
+  text-align: center;
+  flex: 1;
+}
+.station .icon { font-size: 34px; display: block; margin-bottom: 4px; }
+.station .label { font-size: 11px; color: #b09880; }
+.station .date { font-size: 13px; color: #ffd7a0; font-weight: bold; }
+#plane {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 26px;
+  transition: left 1.2s ease-in-out;
+  filter: drop-shadow(0 0 8px rgba(255,215,160,0.6));
+}
+#status {
+  text-align: center;
+  font-size: 14px;
+  color: #e8d8c0;
+  min-height: 40px;
+  margin: 10px 0;
+  line-height: 1.5;
+}
+#controls {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.btn {
+  background: rgba(70,45,35,0.85);
+  border: 2px solid #6a4a3a;
+  color: #f0e8d8;
+  padding: 12px 18px;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: all 0.15s;
+  flex: 1;
+  min-width: 110px;
+}
+.btn:hover { background: rgba(95,60,45,0.9); border-color: #8a6a55; }
+.btn:active { transform: scale(0.96); }
+.btn.primary {
+  background: linear-gradient(135deg, #b85a2a 0%, #d87a3a 100%);
+  border-color: #e89a5a;
+  font-weight: bold;
+}
+#wishList {
+  margin-top: 16px;
+  padding: 14px;
+  background: rgba(30,18,14,0.8);
+  border: 1px dashed #6a4a3a;
+  border-radius: 10px;
+  display: none;
+}
+#wishList h3 {
+  color: #ffd7a0;
+  font-size: 14px;
+  margin-bottom: 8px;
+  letter-spacing: 1px;
+}
+#wishList ul { list-style: none; }
+#wishList li {
+  padding: 5px 0;
+  font-size: 13px;
+  color: #d8c8b0;
+  border-bottom: 1px dotted rgba(120,90,70,0.4);
+}
+#wishList li:last-child { border-bottom: none; }
+#wishList li::before { content: "☐ "; color: #8a6a55; }
+#wishList li.fulfilled::before { content: "☑ "; color: #7ab87a; }
+#wishList li.fulfilled { color: #a0b8a0; text-decoration: line-through; }
+#counter {
+  text-align: center;
+  font-size: 12px;
+  color: #8a7a68;
+  margin-top: 12px;
+}
+@media (max-width: 540px) {
+  h1 { font-size: 19px; }
+  .btn { padding: 10px 12px; font-size: 13px; min-width: 90px; }
+  .station .icon { font-size: 28px; }
+}
+</style>
+</head>
+<body>
+<h1>THE LAYOVER</h1>
+<div class="subtitle">presents ship Dec 25 · the layover is Dec 19 · she turns 10 tomorrow</div>
+
+<div id="stage">
+  <div id="runway">
+    <div class="station">
+      <span class="icon">🎂</span>
+      <span class="label">BIRTHDAY</span>
+      <div class="date">DEC 19</div>
+    </div>
+    <div class="station">
+      <span class="icon">🛫</span>
+      <span class="label">LAYOVER</span>
+      <div class="date">DEC 19 → 25</div>
+    </div>
+    <div class="station">
+      <span class="icon">🎁</span>
+      <span class="label">PRESENTS SHIP</span>
+      <div class="date">DEC 25</div>
+    </div>
+    <div id="plane">✈️</div>
+  </div>
+
+  <div id="status">The birthday is tomorrow. The presents ship Saturday. Six days of layover. This is the piece about the layover.</div>
+
+  <div id="controls">
+    <button class="btn" id="boardBtn">BOARD THE LAYOVER</button>
+    <button class="btn primary" id="wishBtn">OPEN THE WISH LIST</button>
+  </div>
+
+  <div id="wishList">
+    <h3>THE WISH LIST — A MAJOR AWARD EDITION</h3>
+    <ul id="wishItems"></ul>
+  </div>
+
+  <div id="counter">layover days remaining: <span id="daysLeft">6</span></div>
+</div>
+
+<script>
+const plane = document.getElementById('plane');
+const status = document.getElementById('status');
+const boardBtn = document.getElementById('boardBtn');
+const wishBtn = document.getElementById('wishBtn');
+const wishList = document.getElementById('wishList');
+const wishItems = document.getElementById('wishItems');
+const daysLeft = document.getElementById('daysLeft');
+
+let boarded = false;
+let wishOpen = false;
+
+const wishes = [
+  { text: 'A major award (the leg lamp kind — fishnet included)', fulfilled: false },
+  { text: 'A real Red Ryder BB gun (with a range-adjustment sight)', fulfilled: false },
+  { text: 'A puppy. Any puppy. She has a list.', fulfilled: false },
+  { text: 'The official award for best kid at A Christmas Story age', fulfilled: false },
+  { text: 'Something she will not tell anyone until Dec 25', fulfilled: false }
+];
+
+const boardingMessages = [
+  'Boarding the layover. Gate opens Dec 19 at midnight. The presents are already at the gate.',
+  'You are now in the layover. The layover is the longest part. The layover is the point.',
+  'Layover boarding complete. Six days between the cake and the presents. This is where the magic waits.',
+  'The layover is not waiting. The layover IS waiting. It has always been waiting.'
+];
+
+function renderWishes() {
+  wishItems.innerHTML = '';
+  for (const w of wishes) {
+    const li = document.createElement('li');
+    li.textContent = w.text;
+    if (w.fulfilled) li.classList.add('fulfilled');
+    wishItems.appendChild(li);
+  }
+}
+
+boardBtn.addEventListener('click', () => {
+  boarded = !boarded;
+  if (boarded) {
+    plane.style.left = 'calc(50% - 13px)';
+    const msg = boardingMessages[Math.floor(Math.random() * boardingMessages.length)];
+    status.textContent = msg;
+    boardBtn.textContent = 'DISMISS THE LAYOVER';
+    daysLeft.textContent = '6';
+  } else {
+    plane.style.left = '0';
+    status.textContent = 'The birthday is tomorrow. The presents ship Saturday. Six days of layover. This is the piece about the layover.';
+    boardBtn.textContent = 'BOARD THE LAYOVER';
+    daysLeft.textContent = '6';
+  }
+});
+
+wishBtn.addEventListener('click', () => {
+  wishOpen = !wishOpen;
+  wishList.style.display = wishOpen ? 'block' : 'none';
+  wishBtn.textContent = wishOpen ? 'CLOSE THE WISH LIST' : 'OPEN THE WISH LIST';
+  if (wishOpen) renderWishes();
+});
+
+// click a wish to fulfill it (the kid's secret list)
+wishItems.addEventListener('click', (e) => {
+  if (e.target.tagName !== 'LI') return;
+  const idx = [...wishItems.children].indexOf(e.target);
+  if (idx >= 0) {
+    wishes[idx].fulfilled = !wishes[idx].fulfilled;
+    renderWishes();
+  }
+});
+</script>
+</body>
+</html>
