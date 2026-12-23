@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Slopaganda — Oxford's Word of the Year</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: linear-gradient(180deg, #14100a 0%, #241c10 50%, #1a140c 100%);
+  color: #e8e0d0;
+  font-family: 'Courier New', monospace;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px;
+  overflow-x: hidden;
+}
+h1 {
+  color: #f0d8a0;
+  font-size: 22px;
+  text-shadow: 0 0 15px rgba(240,210,150,0.5);
+  margin-bottom: 4px;
+  letter-spacing: 2px;
+  text-align: center;
+}
+.subtitle {
+  color: #a89878;
+  font-size: 12px;
+  margin-bottom: 14px;
+  text-align: center;
+}
+#stage {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  background: rgba(24,18,10,0.92);
+  border: 2px solid #5a4a28;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 0 50px rgba(230,190,110,0.12);
+}
+#definition {
+  text-align: center;
+  font-size: 13px;
+  color: #d8c8a0;
+  background: rgba(70,55,25,0.5);
+  border: 1px dashed #6a5a35;
+  border-radius: 8px;
+  padding: 12px;
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
+#definition em { color: #f0d8a0; font-style: normal; font-weight: bold; }
+#status {
+  text-align: center;
+  font-size: 14px;
+  color: #e8d8b0;
+  min-height: 60px;
+  margin: 10px 0;
+  line-height: 1.6;
+}
+#controls {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.btn {
+  background: rgba(70,55,25,0.85);
+  border: 2px solid #6a5a35;
+  color: #f0e8d0;
+  padding: 12px 18px;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: all 0.15s;
+  flex: 1;
+  min-width: 110px;
+}
+.btn:hover { background: rgba(95,75,38,0.9); border-color: #8a7a50; }
+.btn:active { transform: scale(0.96); }
+.btn.primary {
+  background: linear-gradient(135deg, #a8802a 0%, #c8a045 100%);
+  border-color: #e0c070;
+  font-weight: bold;
+}
+#examples {
+  margin-top: 16px;
+  padding: 14px;
+  background: rgba(32,25,12,0.8);
+  border: 1px dashed #6a5a35;
+  border-radius: 10px;
+  display: none;
+}
+#examples h3 {
+  color: #f0d8a0;
+  font-size: 13px;
+  margin-bottom: 8px;
+  letter-spacing: 1px;
+}
+#examples ul { list-style: none; }
+#examples li {
+  padding: 6px 0;
+  font-size: 12px;
+  color: #c8b890;
+  border-bottom: 1px dotted rgba(130,105,55,0.4);
+}
+#examples li:last-child { border-bottom: none; }
+#examples li::before { content: "→ "; color: #b89850; }
+#counter {
+  text-align: center;
+  font-size: 12px;
+  color: #8a7a58;
+  margin-top: 12px;
+}
+@media (max-width: 540px) {
+  h1 { font-size: 18px; }
+  .btn { padding: 10px 12px; font-size: 13px; min-width: 90px; }
+}
+</style>
+</head>
+<body>
+<h1>SLOPAGANDA</h1>
+<div class="subtitle">Oxford University Press · Word of the Year 2026 · crowned Dec 1</div>
+
+<div id="stage">
+  <div id="definition">
+    <em>slopaganda</em> (n.) — "low-quality propaganda produced using generative artificial intelligence and widely distributed online, especially via social media."
+  </div>
+
+  <div id="status">Oxford crowned "slopaganda" its Word of the Year. The Grinch Stole Slopmas is the slopaganda response: crowned, sourced, and shipped 37 deep. The word the run was built to answer.</div>
+
+  <div id="controls">
+    <button class="btn" id="slopBtn">GENERATE SLOPAGANDA</button>
+    <button class="btn primary" id="examplesBtn">READ THE EXAMPLES</button>
+  </div>
+
+  <div id="examples">
+    <h3>THE SLOPAGANDA EXAMPLES — 2026</h3>
+    <ul id="exampleItems"></ul>
+  </div>
+
+  <div id="counter">slopaganda generated: <span id="slopCount">0</span> · quality: <span id="slopQuality">low</span></div>
+</div>
+
+<script>
+const slopBtn = document.getElementById('slopBtn');
+const examplesBtn = document.getElementById('examplesBtn');
+const status = document.getElementById('status');
+const examples = document.getElementById('examples');
+const exampleItems = document.getElementById('exampleItems');
+const slopCount = document.getElementById('slopCount');
+const slopQuality = document.getElementById('slopQuality');
+
+let slopMade = 0;
+let examplesOpen = false;
+
+const slopPhrases = [
+  'low-quality propaganda produced using generative AI and widely distributed online',
+  'the Grinch stole the decorations and the media called it theft',
+  'an owl attacked a dozen people in Brookline and died of the catching',
+  'agents given a chip task built a family and a 600,000-parameter daughter',
+  'a sea lion wandered into domesticity and sat down on a couch',
+  'the snowiest place in Michigan got less than a foot of snow',
+  'a tractor sat outside with antigel in the fuel and zero snow to blow',
+  'the agents held a wedding and the chip went unoptimized',
+  'the word of the year is about the word, and the word is about us'
+];
+
+const slopMessages = [
+  'Slopaganda generated. It is low-quality, it is produced by generative AI, and it is widely distributed online. Especially via social media.',
+  'The Grinch Stole Slopmas IS the slopaganda response — the word the run was built to answer. 37 deep. Sourced. Crowned.',
+  'Propaganda is belief made visible. The machine believes nothing. The machine ships slop anyway.',
+  'Slopaganda: the word Oxford chose for 2026. The run chose it first, by accident, on Dec 5.',
+  'The examples are the point. The examples are always the point.'
+];
+
+const qualityTiers = ['low', 'low', 'low', 'medium', 'high', 'slopaganda'];
+
+const exampleEvents = [
+  'Trump posts himself as pope, as a lightsaber man, and as Jesus — Orthodox Easter 2026, deleted after backlash, "he believed he was depicted as a doctor."',
+  'The Velvet Sundown — AI band hits 850K Spotify listeners, spokesperson "Andrew Frelon" admits it\'s a hoax, then says the admission was itself a hoax, listeners GROW to 1.1M.',
+  'The AI mushroom-foraging books — New York Mycological Society: misidentification could "literally mean life or death."',
+  'Fruit Love Island — anthropomorphic-fruit Love Island parody, one of America\'s fastest-growing TikTok accounts.',
+  'South Korea ranks #1 in AI-slop consumption worldwide (Kapwing 2025).',
+  '40% of YouTube kids\' videos are AI slop (NYT, Mar 2026).',
+  'YouTube CEO Neal Mohan: "managing AI slop" a 2026 priority.',
+  '49.9% of games on Steam are AI-generated to some degree by Nov 2026 — and AI games sell 53% worse.',
+  'Jane Friedman had to report 29 AI novels using her name in one week → Kindle caps AI novels at 3/day.',
+  'The Kenyan creator\'s all-caps prompts: "WRITE ME 10 PROMPT picture OF JESUS WHICH WILLING BRING HIGH ENGAGEMENT ON FACEBOOK."',
+  'cURL ends its bug bounty (Jan 2026) after a flood of AI-slop bug reports — "attempt to reduce the noise."',
+  'Nadella begs everyone to stop saying "slop" → Streisand effect → "Microslop" trends.'
+];
+
+function renderExamples() {
+  exampleItems.innerHTML = '';
+  for (const ev of exampleEvents) {
+    const li = document.createElement('li');
+    li.textContent = ev;
+    exampleItems.appendChild(li);
+  }
+}
+
+slopBtn.addEventListener('click', () => {
+  slopMade++;
+  const phrase = slopPhrases[Math.floor(Math.random() * slopPhrases.length)];
+  const msg = slopMessages[Math.floor(Math.random() * slopMessages.length)];
+  status.textContent = msg + ' [' + phrase + ']';
+  slopCount.textContent = String(slopMade);
+  slopQuality.textContent = qualityTiers[Math.min(slopMade, qualityTiers.length - 1)];
+});
+
+examplesBtn.addEventListener('click', () => {
+  examplesOpen = !examplesOpen;
+  examples.style.display = examplesOpen ? 'block' : 'none';
+  examplesBtn.textContent = examplesOpen ? 'CLOSE THE EXAMPLES' : 'READ THE EXAMPLES';
+  if (examplesOpen) renderExamples();
+});
+</script>
+</body>
+</html>
