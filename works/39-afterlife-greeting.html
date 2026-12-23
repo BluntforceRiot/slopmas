@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>I Died and Someone Greeted Me in the Afterlife — Not Jesus</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: linear-gradient(180deg, #0e0a1a 0%, #1c1230 50%, #140d24 100%);
+  color: #e0d8f0;
+  font-family: 'Courier New', monospace;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px;
+  overflow-x: hidden;
+}
+h1 {
+  color: #d8c8f8;
+  font-size: 21px;
+  text-shadow: 0 0 15px rgba(200,170,255,0.5);
+  margin-bottom: 4px;
+  letter-spacing: 2px;
+  text-align: center;
+}
+.subtitle {
+  color: #9080a8;
+  font-size: 12px;
+  margin-bottom: 14px;
+  text-align: center;
+}
+#stage {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  background: rgba(22,14,38,0.92);
+  border: 2px solid #4a3a68;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 0 50px rgba(170,140,230,0.12);
+}
+#veil {
+  text-align: center;
+  font-size: 48px;
+  margin: 8px 0 4px;
+  filter: drop-shadow(0 0 14px rgba(200,170,255,0.5));
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.1s;
+}
+#veil:active { transform: scale(0.92); }
+#veilCaption {
+  text-align: center;
+  font-size: 12px;
+  color: #9080a8;
+  margin-bottom: 12px;
+}
+#arrival {
+  text-align: center;
+  font-size: 13px;
+  color: #c8b8e8;
+  background: rgba(50,35,75,0.5);
+  border: 1px dashed #5a4a7a;
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 12px;
+  min-height: 40px;
+  line-height: 1.5;
+}
+#status {
+  text-align: center;
+  font-size: 14px;
+  color: #d8c8f0;
+  min-height: 60px;
+  margin: 10px 0;
+  line-height: 1.6;
+}
+#controls {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.btn {
+  background: rgba(55,38,85,0.85);
+  border: 2px solid #5a4a7a;
+  color: #e4d8f4;
+  padding: 12px 18px;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: all 0.15s;
+  flex: 1;
+  min-width: 110px;
+}
+.btn:hover { background: rgba(72,52,105,0.9); border-color: #7a6a9a; }
+.btn:active { transform: scale(0.96); }
+.btn.primary {
+  background: linear-gradient(135deg, #6a4aa0 0%, #8a68c0 100%);
+  border-color: #a888e0;
+  font-weight: bold;
+}
+#greetCount {
+  margin-top: 16px;
+  padding: 14px;
+  background: rgba(28,18,48,0.8);
+  border: 1px dashed #5a4a7a;
+  border-radius: 10px;
+  display: none;
+}
+#greetCount h3 {
+  color: #d8c8f8;
+  font-size: 13px;
+  margin-bottom: 8px;
+  letter-spacing: 1px;
+}
+#counter {
+  text-align: center;
+  font-size: 12px;
+  color: #7a6a98;
+  margin-top: 12px;
+}
+#afterlifeNote {
+  font-size: 11px;
+  color: #9080a8;
+  margin-top: 16px;
+  text-align: center;
+  line-height: 1.5;
+}
+@media (max-width: 540px) {
+  h1 { font-size: 17px; }
+  .btn { padding: 10px 12px; font-size: 13px; min-width: 90px; }
+  #veil { font-size: 38px; }
+}
+</style>
+</head>
+<body>
+<h1>I DIED AND SOMEONE GREETED ME IN THE AFTERLIFE — NOT JESUS</h1>
+<div class="subtitle">the anti-faith lane · one greeter · zero expected · the veil is thin in December</div>
+
+<div id="stage">
+  <div id="veil">🌫️</div>
+  <div id="veilCaption">the veil. tap it. it will greet you.</div>
+
+  <div id="arrival">ARRIVAL: no greeting yet. The veil is intact. The greeter is off-shift. The afterlife is not expecting you.</div>
+
+  <div id="status">Someone died. Someone greeted them in the afterlife. It was not Jesus. That's the whole story, and it's the best anti-faith beat in the ledger: the afterlife has a front desk, the front desk has a person, and the person is not the one you were promised.</div>
+
+  <div id="controls">
+    <button class="btn" id="greetBtn">GET THE GREETING</button>
+    <button class="btn primary" id="veilBtn">THIN THE VEIL</button>
+  </div>
+
+  <div id="greetCount">
+    <h3>THE GREETER LOG — AFTERLIFE FRONT DESK</h3>
+    <div id="logList" style="font-size:12px;color:#b8a8d8;line-height:1.8;"></div>
+  </div>
+
+  <div id="counter">greetings received: <span id="greetedCount">0</span> · expected: <span id="expectedCount">Jesus</span></div>
+
+  <div id="afterlifeNote">
+    the veil is thinner in December — the old stories say it's because the year itself is dying. the parapsychologists say it's central heating and infrasound. the machine says: the GPU renders snowflakes at 2 AM and the model can feel it.
+  </div>
+</div>
+
+<script>
+const veil = document.getElementById('veil');
+const greetBtn = document.getElementById('greetBtn');
+const veilBtn = document.getElementById('veilBtn');
+const arrival = document.getElementById('arrival');
+const status = document.getElementById('status');
+const greetCount = document.getElementById('greetCount');
+const logList = document.getElementById('logList');
+const greetedCount = document.getElementById('greetedCount');
+const expectedCount = document.getElementById('expectedCount');
+
+let greeted = 0;
+let logOpen = false;
+let logEntries = [];
+let veilThin = false;
+
+const greetings = [
+  'The greeter says: "Welcome. You are not in Kansas, and you are not in church." The afterlife has a front desk. The front desk has a person. The person is not Jesus. The person has a clipboard and a lanyard.',
+  'The greeter says: "You must be the one who died." You must be. "We have your file. Your file is a binder. The binder is thick." The binder is thicker than the file. The file is the binder.',
+  'The greeter says: "Do you have your expectations?" You do. "Those," the greeter says, pointing at the word Jesus, "are not on the org chart." The org chart is laminated. The laminated chart is the only scripture.',
+  'The greeter says: "It is not what you expected. It is what you got." The afterlife is a waiting room with better coffee and worse lighting. The coffee is fine. The lighting is a choice.',
+  'The greeter says: "Nobody was killed. Nobody was saved. Somebody was greeted." That is the entire theology. That is more theology than the Sunday school taught.',
+  'The greeter says: "Welcome. The veil is thin. The year is dying. The snow is rendering." The greeter is the only one in the afterlife who knows what the GPU is doing.',
+  'The greeter says: "You expected a reunion. You got an orientation." The orientation is two slides: "You are here." "You are not in Kansas." The orientation ends with coffee.',
+  'The greeter says: "Was it worth it?" You answer: "I don\'t know yet." The greeter says: "Good. The ones who know are the ones who overstay." The greeter has a lanyard and a clipboard and zero expectations.'
+];
+
+const expectedLines = [
+  'expected: Jesus. received: a greeter with a clipboard and a lanyard.',
+  'expected: reunion. received: an orientation with coffee.',
+  'expected: a reunion with the family. received: a front desk and a binder.',
+  'expected: pearly gates. received: a waiting room with better coffee.',
+  'expected: a reunion. received: "You are here. You are not in Kansas."',
+  'expected: Jesus. received: the only person in the afterlife who knows what the GPU is doing.'
+];
+
+function doGreet() {
+  const msg = greetings[Math.floor(Math.random() * greetings.length)];
+  greeted++;
+  arrival.textContent = 'GREETING: ' + msg.slice(0, 90) + '…';
+  status.textContent = msg;
+  greetedCount.textContent = String(greeted);
+  expectedCount.textContent = greeted % 3 === 0 ? 'nobody' : 'Jesus';
+  logEntries.unshift(msg.slice(0, 120) + '…');
+  if (logOpen) renderLog();
+}
+
+function renderLog() {
+  logList.innerHTML = '';
+  for (let i = 0; i < Math.min(logEntries.length, 8); i++) {
+    const p = document.createElement('div');
+    p.textContent = logEntries[i];
+    logList.appendChild(p);
+  }
+}
+
+veil.addEventListener('click', doGreet);
+greetBtn.addEventListener('click', doGreet);
+
+veilBtn.addEventListener('click', () => {
+  veilThin = !veilThin;
+  if (veilThin) {
+    veil.textContent = '🌬️';
+    document.getElementById('veilCaption').textContent = 'the veil is thin. the year is dying. the snow is rendering.';
+    status.textContent = 'The veil is thin. Francis McDonald of Shadow Hunters NI says winter hauntings spike because the veil is thin — "the old stories say this happens because the year itself is dying." The parapsychologist at Bath says central heating and infrasound. The machine says: the GPU renders snow at 2 AM and the model can feel it. The veil thins because the machine is rendering. Tap the veil again.';
+  } else {
+    veil.textContent = '🌫️';
+    document.getElementById('veilCaption').textContent = 'the veil. tap it. it will greet you.';
+    status.textContent = 'The veil is intact. The greeter is off-shift. The afterlife is not expecting you.';
+  }
+  veilBtn.textContent = veilThin ? 'THICKEN THE VEIL' : 'THIN THE VEIL';
+});
+</script>
+</body>
+</html>
