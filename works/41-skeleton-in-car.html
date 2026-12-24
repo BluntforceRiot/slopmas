@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>The Skeleton in the Car — "Not a Serial Killer"</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: linear-gradient(180deg, #100c08 0%, #1e1610 50%, #14100a 100%);
+  color: #e8e0d0;
+  font-family: 'Courier New', monospace;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px;
+  overflow-x: hidden;
+}
+h1 {
+  color: #f0e0b8;
+  font-size: 21px;
+  text-shadow: 0 0 15px rgba(230,210,160,0.5);
+  margin-bottom: 4px;
+  letter-spacing: 2px;
+  text-align: center;
+}
+.subtitle {
+  color: #a89878;
+  font-size: 12px;
+  margin-bottom: 14px;
+  text-align: center;
+}
+#stage {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  background: rgba(24,18,12,0.92);
+  border: 2px solid #5a4a30;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 0 50px rgba(220,190,120,0.12);
+}
+#carBox {
+  text-align: center;
+  font-size: 44px;
+  margin: 8px 0 4px;
+  filter: drop-shadow(0 0 14px rgba(230,210,160,0.5));
+  cursor: pointer;
+  user-select: none;
+  transition: transform 0.1s;
+}
+#carBox:active { transform: scale(0.92); }
+#carCaption {
+  text-align: center;
+  font-size: 12px;
+  color: #a89878;
+  margin-bottom: 12px;
+}
+#explanation {
+  text-align: center;
+  font-size: 13px;
+  color: #d8c8a0;
+  background: rgba(60,45,25,0.5);
+  border: 1px dashed #6a5a38;
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 12px;
+  min-height: 40px;
+  line-height: 1.5;
+}
+#status {
+  text-align: center;
+  font-size: 14px;
+  color: #e8d8b8;
+  min-height: 60px;
+  margin: 10px 0;
+  line-height: 1.6;
+}
+#controls {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.btn {
+  background: rgba(65,50,28,0.85);
+  border: 2px solid #6a5a38;
+  color: #f0e8d0;
+  padding: 12px 18px;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: all 0.15s;
+  flex: 1;
+  min-width: 110px;
+}
+.btn:hover { background: rgba(85,65,38,0.9); border-color: #8a7a50; }
+.btn:active { transform: scale(0.96); }
+.btn.primary {
+  background: linear-gradient(135deg, #a8842a 0%, #c8a448 100%);
+  border-color: #e0c070;
+  font-weight: bold;
+}
+#arrestLog {
+  margin-top: 16px;
+  padding: 14px;
+  background: rgba(30,22,12,0.8);
+  border: 1px dashed #6a5a38;
+  border-radius: 10px;
+  display: none;
+}
+#arrestLog h3 {
+  color: #f0e0b8;
+  font-size: 13px;
+  margin-bottom: 8px;
+  letter-spacing: 1px;
+}
+#counter {
+  text-align: center;
+  font-size: 12px;
+  color: #8a7a58;
+  margin-top: 12px;
+}
+#specimenNote {
+  font-size: 11px;
+  color: #a89878;
+  margin-top: 16px;
+  text-align: center;
+  line-height: 1.5;
+}
+@media (max-width: 540px) {
+  h1 { font-size: 17px; }
+  .btn { padding: 10px 12px; font-size: 13px; min-width: 90px; }
+  #carBox { font-size: 36px; }
+}
+</style>
+</head>
+<body>
+<h1>THE SKELETON IN THE CAR</h1>
+<div class="subtitle">NH man arrested for road rage · explains the skeleton was a TEACHING SPECIMEN · "not a serial killer"</div>
+
+<div id="stage">
+  <div id="carBox">🚗💀</div>
+  <div id="carCaption">the car. tap it. it will explain.</div>
+
+  <div id="explanation">EXPLANATION: none yet. The skeleton is in the passenger seat. The officer is writing. The explanation is coming.</div>
+
+  <div id="status">A New Hampshire man was arrested for road rage. He had a skeleton in his car. He explained: the skeleton was a teaching specimen. "Not a serial killer." That's the whole story, and it's the best deadpan in the pure-slop lane: the arrest, the explanation, and the two words that fix everything — "not a serial killer."</div>
+
+  <div id="controls">
+    <button class="btn" id="explainBtn">HEAR THE EXPLANATION</button>
+    <button class="btn primary" id="logBtn">THE ARREST LOG</button>
+  </div>
+
+  <div id="arrestLog">
+    <h3>THE ARREST LOG — NH ROAD RAGE, WITH SKELETON</h3>
+    <div id="logList" style="font-size:12px;color:#c8b890;line-height:1.8;"></div>
+  </div>
+
+  <div id="counter">explanations heard: <span id="explainCount">0</span> · verdict: <span id="verdict">pending</span></div>
+
+  <div id="specimenNote">
+    the skeleton is a teaching specimen. it is labeled. the label says "TEACHING SPECIMEN — DO NOT PANIC." the officer reads the label. the officer writes. the officer does not panic. the skeleton does not either.
+  </div>
+</div>
+
+<script>
+const car = document.getElementById('carBox');
+const explainBtn = document.getElementById('explainBtn');
+const logBtn = document.getElementById('logBtn');
+const explanation = document.getElementById('explanation');
+const status = document.getElementById('status');
+const arrestLog = document.getElementById('arrestLog');
+const logList = document.getElementById('logList');
+const explainCount = document.getElementById('explainCount');
+const verdict = document.getElementById('verdict');
+
+let explained = 0;
+let logOpen = false;
+let logEntries = [];
+
+const explanations = [
+  'The officer asks: "Why is there a skeleton in your car?" The man says: "It is a teaching specimen." The officer asks: "Teaching what?" The man says: "Anatomy." The officer asks: "Who is it for?" The man says: "My niece. She is seven. She is interested." The officer writes: TEACHING SPECIMEN. The officer does not ask about the serial killer. The officer knows.',
+  'The officer asks: "Is it a serial killer?" The man says: "No. It is a teaching specimen." The officer asks: "How do you know it is not a serial killer?" The man says: "Because it is labeled." The officer asks: "Labeled what?" The man says: "TEACHING SPECIMEN — DO NOT PANIC." The officer writes. The officer does not panic. The skeleton is labeled.',
+  'The officer asks: "Where did you get the skeleton?" The man says: "A university. They had surplus." The officer asks: "Surplus from what?" The man says: "Anatomy. They teach with them. Then they have surplus." The officer asks: "And the car?" The man says: "The car is for the niece. She is seven. She is interested. She rides shotgun." The officer writes: TEACHING SPECIMEN. The officer does not ask about the road rage. The officer knows the road rage is not the point.',
+  'The officer asks: "Does the skeleton get in or out?" The man says: "It is a teaching specimen. It does not get in or out. It is labeled. It rides." The officer asks: "Does it talk?" The man says: "No. It is a skeleton. It is very good at not talking." The officer writes: TEACHING SPECIMEN — VERY GOOD AT NOT TALKING. The officer does not panic. The skeleton does not either.',
+  'The officer asks: "Why the road rage?" The man says: "Someone cut me off. I honked. They waved. I did not know what the wave meant. Neither did the skeleton. The skeleton is a teaching specimen. It does not know what the wave means either." The officer writes: TEACHING SPECIMEN — DOES NOT KNOW WHAT THE WAVE MEANS. The officer does not panic. Neither does the skeleton. Neither does the man. The wave is unresolved.',
+  'The officer asks: "Is the skeleton yours to keep?" The man says: "It is on loan from the university. It is labeled. The label says RETURN BY JANUARY. The label is in the glovebox. The glovebox has the label, the skeleton, and a bag of chips." The officer asks: "Chips?" The man says: "Teaching chips. The niece shares." The officer writes: TEACHING SPECIMEN — SHARES CHIPS WITH NIECE. The officer does not panic. The skeleton does not either. The chips are shared.'
+];
+
+const verdictTiers = ['pending', 'teaching specimen', 'not a serial killer', 'the skeleton rides shotgun'];
+
+function doExplain() {
+  const msg = explanations[Math.floor(Math.random() * explanations.length)];
+  explained++;
+  explanation.textContent = 'EXPLANATION: ' + msg.slice(0, 90) + '…';
+  status.textContent = msg;
+  explainCount.textContent = String(explained);
+  verdict.textContent = verdictTiers[Math.min(explained, verdictTiers.length - 1)];
+  logEntries.unshift(msg.slice(0, 120) + '…');
+  if (logOpen) renderLog();
+}
+
+function renderLog() {
+  logList.innerHTML = '';
+  for (let i = 0; i < Math.min(logEntries.length, 8); i++) {
+    const p = document.createElement('div');
+    p.textContent = logEntries[i];
+    logList.appendChild(p);
+  }
+}
+
+car.addEventListener('click', doExplain);
+explainBtn.addEventListener('click', doExplain);
+
+logBtn.addEventListener('click', () => {
+  logOpen = !logOpen;
+  arrestLog.style.display = logOpen ? 'block' : 'none';
+  logBtn.textContent = logOpen ? 'CLOSE THE ARREST LOG' : 'THE ARREST LOG';
+  if (logOpen) renderLog();
+});
+</script>
+</body>
+</html>

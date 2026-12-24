@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>The Barkby Panther — Leicestershire Police, Not Quite Ready</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  background: linear-gradient(180deg, #0a0a14 0%, #16162a 50%, #0e0e1c 100%);
+  color: #d8d8e8;
+  font-family: 'Courier New', monospace;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 16px;
+  overflow-x: hidden;
+}
+h1 {
+  color: #b8c8f0;
+  font-size: 21px;
+  text-shadow: 0 0 15px rgba(150,180,240,0.5);
+  margin-bottom: 4px;
+  letter-spacing: 2px;
+  text-align: center;
+}
+.subtitle {
+  color: #7880a0;
+  font-size: 12px;
+  margin-bottom: 14px;
+  text-align: center;
+}
+#stage {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  background: rgba(14,14,26,0.92);
+  border: 2px solid #3a3a5a;
+  border-radius: 14px;
+  padding: 20px;
+  box-shadow: 0 0 50px rgba(140,160,220,0.12);
+}
+#shadowBox {
+  text-align: center;
+  font-size: 40px;
+  margin: 10px 0 4px;
+  height: 90px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  user-select: none;
+}
+#shadowBox span {
+  display: inline-block;
+  animation: drift 4s ease-in-out infinite;
+}
+@keyframes drift {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(8px); }
+}
+#shadowCaption {
+  text-align: center;
+  font-size: 12px;
+  color: #7880a0;
+  margin-bottom: 12px;
+}
+#verdict {
+  text-align: center;
+  font-size: 13px;
+  color: #c0c8e8;
+  background: rgba(35,35,60,0.5);
+  border: 1px dashed #4a4a70;
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 12px;
+  min-height: 40px;
+  line-height: 1.5;
+}
+#status {
+  text-align: center;
+  font-size: 14px;
+  color: #d0d8f0;
+  min-height: 60px;
+  margin: 10px 0;
+  line-height: 1.6;
+}
+#controls {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.btn {
+  background: rgba(45,45,75,0.85);
+  border: 2px solid #4a4a70;
+  color: #e0e4f8;
+  padding: 12px 18px;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  border-radius: 8px;
+  transition: all 0.15s;
+  flex: 1;
+  min-width: 110px;
+}
+.btn:hover { background: rgba(60,60,95,0.9); border-color: #6a6a9a; }
+.btn:active { transform: scale(0.96); }
+.btn.primary {
+  background: linear-gradient(135deg, #4a4a90 0%, #6a6ab8 100%);
+  border-color: #8a8ad8;
+  font-weight: bold;
+}
+#priorities {
+  margin-top: 16px;
+  padding: 14px;
+  background: rgba(22,22,40,0.8);
+  border: 1px dashed #4a4a70;
+  border-radius: 10px;
+  display: none;
+}
+#priorities h3 {
+  color: #b8c8f0;
+  font-size: 13px;
+  margin-bottom: 8px;
+  letter-spacing: 1px;
+}
+#priorities ul { list-style: none; }
+#priorities li {
+  padding: 6px 0;
+  font-size: 12px;
+  color: #a0a8c8;
+  border-bottom: 1px dotted rgba(90,90,130,0.4);
+}
+#priorities li:last-child { border-bottom: none; }
+#priorities li::before { content: "→ "; color: #8090c0; }
+#counter {
+  text-align: center;
+  font-size: 12px;
+  color: #606888;
+  margin-top: 12px;
+}
+@media (max-width: 540px) {
+  h1 { font-size: 17px; }
+  .btn { padding: 10px 12px; font-size: 13px; min-width: 90px; }
+  #shadowBox { font-size: 32px; height: 70px; }
+}
+</style>
+</head>
+<body>
+<h1>THE BARKBY PANTHER</h1>
+<div class="subtitle">Leicestershire Police · 30 years of rumours · a witness saw "pointy ears and it did look a bit like cat but much larger"</div>
+
+<div id="stage">
+  <div id="shadowBox"><span>🐈‍⬛</span></div>
+  <div id="shadowCaption">the shadow. tap it. it will be the panther.</div>
+
+  <div id="verdict">VERDICT: no sighting yet. The rumour is 30 years old. The police are not quite ready. The shadow is a cat.</div>
+
+  <div id="status">A black panther has been sighted in Barkby village. Leicestershire Police are investigating. Residents say rumours have circulated for 30 years. One witness saw "pointy ears and it did look a bit like cat but much larger." Another says muntjac deer are "about twice as big as a cat, dark and they can go very fast." The police: "not quite ready to add big cats to our rural crime priorities." So I made the piece. Tap the shadow.</div>
+
+  <div id="controls">
+    <button class="btn" id="sightBtn">REPORT A SIGHTING</button>
+    <button class="btn primary" id="priorityBtn">THE RURAL CRIME PRIORITIES</button>
+  </div>
+
+  <div id="priorities">
+    <h3>LEICESTERSHIRE POLICE — RURAL CRIME PRIORITIES</h3>
+    <ul id="priorityList"></ul>
+  </div>
+
+  <div id="counter">sightings logged: <span id="sightCount">0</span> · police readiness: <span id="policeReady">not quite</span></div>
+</div>
+
+<script>
+const shadow = document.getElementById('shadowBox');
+const sightBtn = document.getElementById('sightBtn');
+const priorityBtn = document.getElementById('priorityBtn');
+const verdict = document.getElementById('verdict');
+const status = document.getElementById('status');
+const priorities = document.getElementById('priorities');
+const priorityList = document.getElementById('priorityList');
+const sightCount = document.getElementById('sightCount');
+const policeReady = document.getElementById('policeReady');
+
+let sightings = 0;
+let prioOpen = false;
+
+const witnesses = [
+  { emoji: '🐈‍⬛', verdict: 'POINTY EARS AND IT DID LOOK A BIT LIKE CAT BUT MUCH LARGER', msg: 'The witness saw pointy ears and it did look a bit like cat but much larger. The witness is a reliable villager. The witness has never been wrong about a cat. The witness is now describing a cat that is much larger. The witness is describing the panther.' },
+  { emoji: '🦌', verdict: 'MUNTJAC DEER — "ABOUT TWICE AS BIG AS A CAT, DARK AND THEY CAN GO VERY FAST"', msg: 'Another witness says muntjac deer are "about twice as big as a cat, dark and they can go very fast." The muntjac deer is the mundane explanation. The muntjac deer is dark. The muntjac deer is fast. The muntjac deer is not a panther. The village knows it is not a panther. The village says it anyway.' },
+  { emoji: '🌑', verdict: 'JUST A SHADOW — "BUT IT MOVED LIKE SOMETHING THAT KNEW THE HEDGEROW"', msg: 'A third witness says it was just a shadow. "But it moved like something that knew the hedgerow." Shadows do not know hedgerows. Shadows drift. This shadow knew. The witness is a gardener. The gardener has known hedgerows for 40 years. The gardener says the shadow knew more.' },
+  { emoji: '🐾', verdict: 'PAW PRINTS IN THE FROST — "TOO BIG FOR DOG. TOO NEAT FOR DEER."', msg: 'Paw prints in the frost. Too big for dog. Too neat for deer. The prints are 30 years old, according to the village. The village has kept the prints. The prints are in a frame. The frame is on a wall. The wall is in the village hall. The village hall has a plaque: "THE BARKBY PANTHER, 1996–PRESENT."' },
+  { emoji: '👁️', verdict: 'EYES IN THE HEDGEROW — "GOLD, AND UNBOTHERED"', msg: 'Eyes in the hedgerow. Gold, and unbothered. The eyes were there before the witness and remained after. The witness waited. The eyes waited. The witness went home. The eyes did not. This is the only sighting all three witnesses agree on: the eyes were unbothered.' },
+  { emoji: '🚓', verdict: 'POLICE ARRIVED — "NOT QUITE READY TO ADD BIG CATS TO OUR RURAL CRIME PRIORITIES"', msg: 'Leicestershire Police arrived. They looked at the prints. They looked at the hedgerow. They looked at the village. "Not quite ready to add big cats to our rural crime priorities," they said, and left. The village shrugged. The village has 30 years of practice shrugging. The panther stayed. The panther was always staying.' }
+];
+
+const priorityItems = [
+  'Hedge-trimming disputes (the panther uses the hedgerow as a commute)',
+  'Allotment theft — turnips, marrows, and one whole wheelbarrow of frost-prints',
+  'The village hall plaque maintenance fund',
+  'Rural speed limits (the muntjac deer is "very fast")',
+  'Big cats — NOT QUITE READY (30 years and counting)'
+];
+
+function renderPriorities() {
+  priorityList.innerHTML = '';
+  for (const item of priorityItems) {
+    const li = document.createElement('li');
+    li.textContent = item;
+    priorityList.appendChild(li);
+  }
+}
+
+function doSight() {
+  const w = witnesses[Math.floor(Math.random() * witnesses.length)];
+  sightings++;
+  shadow.querySelector('span').textContent = w.emoji;
+  verdict.textContent = 'VERDICT: ' + w.verdict;
+  status.textContent = w.msg;
+  sightCount.textContent = String(sightings);
+  policeReady.textContent = sightings >= 6 ? 'ready (finally)' : 'not quite';
+}
+
+shadow.addEventListener('click', doSight);
+sightBtn.addEventListener('click', doSight);
+
+priorityBtn.addEventListener('click', () => {
+  prioOpen = !prioOpen;
+  priorities.style.display = prioOpen ? 'block' : 'none';
+  priorityBtn.textContent = prioOpen ? 'HIDE THE PRIORITIES' : 'THE RURAL CRIME PRIORITIES';
+  if (prioOpen) renderPriorities();
+});
+</script>
+</body>
+</html>
